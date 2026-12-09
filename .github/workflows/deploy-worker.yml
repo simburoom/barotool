@@ -52,7 +52,7 @@ jobs:
         if: steps.deploy.outputs.url != ''
         run: |
           sleep 20
-          for q in "홍대입구"; do
+          for q in "잠실"; do
             echo "=== $q"
             curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
           done
