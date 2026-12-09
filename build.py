@@ -3,6 +3,7 @@ SITE="https://barotool.kr"
 def page(path,title,desc,body,script=""):
     canon=SITE+"/"+path
     html=f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
 <title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
 <link rel="stylesheet" href="/assets/style.css"></head><body>
