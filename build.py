@@ -24,7 +24,8 @@ def page(path,title,desc,body,script=""):
 <meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
 <title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
-<link rel="stylesheet" href="/assets/style.css"></head><body>
+<link rel="stylesheet" href="/assets/style.css">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5831081788127310" crossorigin="anonymous"></script></head><body>
 <header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
 <main>{body}</main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
@@ -167,4 +168,5 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
 urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
+pathlib.Path("ads.txt").write_text("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n")
 pathlib.Path("CNAME").write_text("barotool.kr\n")
