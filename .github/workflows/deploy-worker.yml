@@ -62,7 +62,7 @@ jobs:
         run: |
           sleep 20
           echo "oauth start: $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" "${{ steps.deploy.outputs.url }}/oauth/threads/start" | sed -E "s/client_id=[0-9]+/client_id=***/; s/state=[^&]+/state=***/")"
-          for q in "오사카" "티익스프레스" "강남역" "에버랜드"; do
+          for q in "명동" "도쿄 디즈니랜드"; do
             echo "=== quick $q"
             curl -sS -G --max-time 60 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -d stage=quick -w "\nHTTP %{http_code} %{time_total}s\n" || true
             echo "=== full $q"

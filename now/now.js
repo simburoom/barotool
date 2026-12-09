@@ -73,8 +73,12 @@ function aiCard(st){
     if(st.loading)return '<div class="card" id="ai"><h2>지금 상황 알아보는 중…</h2><p class="note">실시간 데이터를 모으고 있어요.</p></div>';
     return '<div class="card" id="ai"><p class="note">잠시 후 다시 검색해 주세요.</p></div>';
   }
-  const name=E(base.place&&base.place.ko||base.query),photo=photoHtml((q&&q.photo)||base.photo,name);
+  const name=E(base.place&&base.place.ko||base.query);
   const s=a&&!a.error&&a.summary||null,it=a&&a.items||[];
+  const vid=it.filter(x=>x.thumb&&x.rel!==false),hv=vid.find(x=>x.live)||vid[0];
+  const vidId=hv&&(hv.url.split('v=')[1]||'');
+  const photo=hv?`<div class="hero" data-v="${E(vidId)}" style="position:relative;cursor:pointer;margin-bottom:4px"><img src="https://i.ytimg.com/vi/${E(vidId)}/${hv.live?'hqdefault_live':'hqdefault'}.jpg" alt="${name}" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;display:block"><span style="position:absolute;left:10px;top:10px;background:${hv.live?'#c53030':'#1d2433'};color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px">${hv.live?'● LIVE 지금 화면':ago(hv.time)+' 영상'}</span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:54px;height:54px;line-height:54px;text-align:center;font-size:22px">▶</span></div><p class="note" style="margin:4px 0 10px">${E(hv.title).slice(0,50)} · ${E(hv.site||'YouTube')}</p>`
+    :(!st.loading||!API)?photoHtml((a&&a.photo)||(q&&q.photo),name):'';
   let h=`<div class="card" id="ai">${photo}<h2>${name} 지금 ${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
   if(s){
     const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
@@ -88,7 +92,7 @@ function aiCard(st){
   }
   h+=wxLine(base.weather)+`<p class="note">실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.</p></div>`;
   h+=factCards(q||a||{});
-  const vids=it.filter(x=>x.thumb&&x.rel!==false).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
+  const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
   const src=it.filter(x=>x.rel!==false&&!x.thumb).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
@@ -113,6 +117,7 @@ function render(q){
 function go(q){$('#q').value=q;history.replaceState(null,'','?q='+encodeURIComponent(q));ai(q);render(q)}
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');
+$('#out').onclick=e=>{const h=e.target.closest('.hero');if(h&&h.dataset.v){h.outerHTML=`<div style="position:relative;padding-top:56.25%;margin-bottom:4px"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(h.dataset.v)}?autoplay=1&mute=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px"></iframe></div>`}};
 $('#chips').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();go(a.textContent)}};
 const q0=new URLSearchParams(location.search).get('q')||'';$('#q').value=q0;render(q0);
 fetch('/now/api.json').then(r=>r.ok?r.json():null).then(c=>{if(c&&c.url){API=c.url.replace(/\/$/,'');if(q0){ai(q0);render(q0)}}}).catch(()=>{});
