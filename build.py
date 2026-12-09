@@ -15,11 +15,14 @@ def page(path,title,desc,body,script=""):
     p=pathlib.Path(path or ".")/"index.html"; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(html,encoding="utf-8")
 
 page("", "바로툴 - 월급 실수령액·주휴수당·퇴직금 무료 계산기 (2026)",
- "2026년 기준 월급 실수령액, 주휴수당, 퇴직금을 바로 계산하세요. 회원가입 없이 무료.",
+ "2026년 기준 월급 실수령액, 주휴수당, 퇴직금, 연차, 부가세를 바로 계산하세요. 회원가입 없이 무료.",
  '''<h1>바로 쓰는 무료 계산기</h1><p class="sub">2026년 요율 기준, 회원가입 없이 바로 계산하세요.</p>
 <div class="list"><a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
 <a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
-<a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a></div>''')
+<a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
+<a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
+<a href="/annual-leave/"><b>연차 계산기</b>입사일로 올해 연차 일수 확인</a>
+<a href="/vat/"><b>부가세 계산기</b>공급가액과 부가세 10% 나누기·더하기</a></div>''')
 
 page("salary/", "월급 실수령액 계산기 2026 - 4대보험·소득세 공제 후 금액 | 바로툴",
  "2026년 국민연금 4.75%, 건강보험 3.595% 등 최신 요율로 월급 실수령액을 계산합니다. 연봉·월급 모두 가능.",
@@ -61,7 +64,39 @@ page("severance/", "퇴직금 계산기 2026 - 평균임금으로 바로 계산 
 document.getElementById('out').hidden=false;if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>재직기간이 1년 미만이에요.</td><td></td></tr>';return}
 document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>재직일수</td><td>${r.days.toLocaleString()}일</td></tr><tr><td>1일 평균임금</td><td>${W(r.avgDaily)}</td></tr>`}''')
 
+
+page("vat/", "부가세 계산기 - 공급가액·부가세 10% 바로 계산 | 바로툴",
+ "합계금액에서 공급가액과 부가세를 나누거나, 공급가액에 부가세 10%를 더해 계산합니다.",
+ '''<h1>부가세 계산기</h1><p class="sub">부가가치세 10% 기준으로 계산해요.</p>
+<div class="card"><label>계산 방식</label><select id="md"><option value="t">합계금액에서 나누기 (VAT 포함 금액 입력)</option><option value="s">공급가액에 더하기 (VAT 별도 금액 입력)</option></select>
+<label>금액 (원)</label><input id="a" inputmode="numeric" value="110000"><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><table id="tb"></table></div>
+<h2>계산 방법</h2><p>공급가액 = 합계금액 ÷ 1.1 (원 단위 내림 후 나머지를 부가세로), 부가세 = 공급가액 × 10%.</p>''',
+ '''function go(){const a=V('a');let s,v;if(document.getElementById('md').value==='t'){s=Math.floor(a/1.1);v=a-s}else{s=a;v=Math.floor(a*0.1)}
+document.getElementById('tb').innerHTML=`<tr><td>공급가액</td><td>${W(s)}</td></tr><tr><td>부가세</td><td>${W(v)}</td></tr><tr><td>합계</td><td>${W(s+v)}</td></tr>`;document.getElementById('out').hidden=false}''')
+
+page("annual-leave/", "연차 계산기 2026 - 입사일로 연차휴가 일수 계산 | 바로툴",
+ "입사일과 기준일로 근로기준법상 연차휴가 발생 일수를 계산합니다. 1년 미만 월차, 3년 이상 가산 연차 포함.",
+ '''<h1>연차 계산기</h1><p class="sub">근로기준법 제60조 기준(입사일 기준)으로 계산해요. 5인 이상 사업장에 적용돼요.</p>
+<div class="card"><div class="row"><div><label>입사일</label><input type="date" id="s" value="2023-03-02"></div><div><label>기준일</label><input type="date" id="e"></div></div><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div>올해 발생 연차</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<h2>계산 방법</h2><p>1년 미만은 1개월 개근마다 1일(최대 11일). 1년 이상 80% 이상 출근 시 15일, 3년차부터 2년마다 1일씩 늘어 최대 25일이에요.</p>''',
+ '''document.getElementById('e').valueAsDate=new Date();
+function go(){const s=new Date(document.getElementById('s').value),e=new Date(document.getElementById('e').value);let m=(e.getFullYear()-s.getFullYear())*12+e.getMonth()-s.getMonth();if(e.getDate()<s.getDate())m--;const y=Math.floor(m/12);let d,info;
+if(y<1){d=Math.min(Math.max(m,0),11);info='1년 미만 월 단위 연차'}else{d=Math.min(15+Math.floor((y-1)/2),25);info='근속 '+y+'년차 이상 연차'}
+document.getElementById('r1').textContent=d+'일';document.getElementById('tb').innerHTML=`<tr><td>근속 개월</td><td>${m}개월</td></tr><tr><td>구분</td><td>${info}</td></tr>`;document.getElementById('out').hidden=false}''')
+
+page("hourly/", "시급 월급 변환 계산기 2026 - 주휴 포함 월 환산 | 바로툴",
+ "시급을 주휴수당 포함 월급으로, 월급을 시급으로 바꿔 계산합니다. 주 40시간이면 월 209시간 기준.",
+ '''<h1>시급 ↔ 월급 변환 계산기</h1><p class="sub">주휴시간을 포함한 월 소정근로시간으로 환산해요. 2026년 최저시급 10,320원이면 주 40시간 기준 월 2,156,880원이에요.</p>
+<div class="card"><label>변환 방향</label><select id="md"><option value="h">시급 → 월급</option><option value="m">월급 → 시급</option></select>
+<div class="row"><div><label>금액 (원)</label><input id="a" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="40"></div></div><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div><table id="tb"></table></div>
+<h2>계산 방법</h2><p>월 소정근로시간 = (1주 근무시간 + 주휴시간) × 365 ÷ 7 ÷ 12. 주 40시간이면 (40+8)×4.345 ≒ 209시간이에요.</p>''',
+ '''function go(){const w=V('wh');const jh=w>=15?Math.min(w,40)/40*8:0;const mh=Math.round((w+jh)*365/7/12*10)/10;const mhr=w>=40?209:mh;const a=V('a');const isH=document.getElementById('md').value==='h';
+const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);
+document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(!isH&&r<BT.R.minWage?'<tr><td>⚠️ 2026년 최저시급(10,320원) 미달</td><td></td></tr>':'');document.getElementById('out').hidden=false}''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("CNAME").write_text("barotool.kr\n")
