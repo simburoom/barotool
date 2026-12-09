@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
+<title>적금 이자 계산기 - 세후 수령액(15.4% 과세) | 바로툴</title><meta name="description" content="월 납입액, 금리, 기간으로 적금 만기 세후 수령액을 계산합니다. 단리·월복리, 일반과세 15.4%와 비과세 비교."><link rel="canonical" href="https://barotool.kr/savings/">
+<meta property="og:title" content="적금 이자 계산기 - 세후 수령액(15.4% 과세) | 바로툴"><meta property="og:description" content="월 납입액, 금리, 기간으로 적금 만기 세후 수령액을 계산합니다. 단리·월복리, 일반과세 15.4%와 비과세 비교."><meta property="og:url" content="https://barotool.kr/savings/"><meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css"></head><body>
+<header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
+<main><h1>적금 이자 계산기</h1><p class="sub">매달 같은 금액을 넣는 정기적금 기준이에요.</p>
+<div class="card"><label>월 납입액 (원)</label><input id="m" inputmode="numeric" value="500000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="3.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="12"></div></div>
+<div class="row"><div><label>이자 방식</label><select id="k"><option value="s">단리</option><option value="c">월복리</option></select></div><div><label>과세</label><select id="t"><option value="0.154">일반과세 15.4%</option><option value="0.014">세금우대 1.4%</option><option value="0">비과세</option></select></div></div><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div>만기 세후 수령액</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<h2>계산 방법</h2><p>단리 적금 이자 = 월 납입액 × 연 금리 × n(n+1)/2 ÷ 12. 월복리는 매달 이자가 원금에 붙어요. 이자소득세는 일반과세 기준 15.4%(소득세 14% + 지방소득세 1.4%)예요.</p></main>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
+<script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const m=V('m'),r=V('r')/100,n=V('n'),tx=+document.getElementById('t').value;let it;if(document.getElementById('k').value==='s'){it=m*r*n*(n+1)/2/12}else{const i=r/12;let b=0;for(let k=0;k<n;k++)b=(b+m)*(1+i);it=b-m*n}
+const tax=Math.floor(it*tx/10)*10;document.getElementById('r1').textContent=W(m*n+it-tax);document.getElementById('tb').innerHTML=`<tr><td>원금</td><td>${W(m*n)}</td></tr><tr><td>세전 이자</td><td>${W(it)}</td></tr><tr><td>이자 세금</td><td>${W(tax)}</td></tr>`;document.getElementById('out').hidden=false}</script>
+</body></html>

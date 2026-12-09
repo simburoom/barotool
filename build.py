@@ -22,7 +22,10 @@ page("", "바로툴 - 월급 실수령액·주휴수당·퇴직금 무료 계산
 <a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
 <a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
 <a href="/annual-leave/"><b>연차 계산기</b>입사일로 올해 연차 일수 확인</a>
-<a href="/vat/"><b>부가세 계산기</b>공급가액과 부가세 10% 나누기·더하기</a></div>''')
+<a href="/vat/"><b>부가세 계산기</b>공급가액과 부가세 10% 나누기·더하기</a>
+<a href="/loan/"><b>대출 이자 계산기</b>원리금균등·원금균등·만기일시 비교</a>
+<a href="/savings/"><b>적금 이자 계산기</b>세후 만기 수령액</a>
+<a href="/rent-convert/"><b>전월세 전환 계산기</b>보증금↔월세 환산</a></div>''')
 
 page("salary/", "월급 실수령액 계산기 2026 - 4대보험·소득세 공제 후 금액 | 바로툴",
  "2026년 국민연금 4.75%, 건강보험 3.595% 등 최신 요율로 월급 실수령액을 계산합니다. 연봉·월급 모두 가능.",
@@ -97,6 +100,35 @@ page("hourly/", "시급 월급 변환 계산기 2026 - 주휴 포함 월 환산 
 const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);
 document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(!isH&&r<BT.R.minWage?'<tr><td>⚠️ 2026년 최저시급(10,320원) 미달</td><td></td></tr>':'');document.getElementById('out').hidden=false}''')
 
+page("loan/", "대출 이자 계산기 - 원리금균등·원금균등·만기일시 비교 | 바로툴",
+ "대출금, 금리, 기간을 넣으면 상환 방식별 월 상환액과 총이자를 비교해 줍니다.",
+ '''<h1>대출 이자 계산기</h1><p class="sub">상환 방식 3가지의 월 상환액과 총이자를 한 번에 비교해요.</p>
+<div class="card"><label>대출금 (원)</label><input id="p" inputmode="numeric" value="100000000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="4.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="360"></div></div><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><table id="tb"></table></div>
+<h2>상환 방식 차이</h2><p><b>원리금균등</b>은 매달 같은 금액을 내고, <b>원금균등</b>은 원금을 똑같이 나눠 갚아 처음엔 많이 내고 점점 줄어요. <b>만기일시</b>는 이자만 내다가 마지막에 원금을 한 번에 갚아요. 총이자는 원금균등이 가장 적고 만기일시가 가장 많아요.</p>''',
+ '''function go(){const P=V('p'),i=V('r')/100/12,n=V('n');const a=i?P*i/(1-Math.pow(1+i,-n)):P/n;const t1=a*n-P;const first2=P/n+P*i,t2=P*i*(n+1)/2;const t3=P*i*n;
+document.getElementById('tb').innerHTML=`<tr><td><b>원리금균등</b> 월 상환액</td><td>${W(a)}</td></tr><tr><td>총이자</td><td>${W(t1)}</td></tr><tr><td><b>원금균등</b> 첫 달 상환액</td><td>${W(first2)}</td></tr><tr><td>총이자</td><td>${W(t2)}</td></tr><tr><td><b>만기일시</b> 월 이자</td><td>${W(P*i)}</td></tr><tr><td>총이자</td><td>${W(t3)}</td></tr>`;document.getElementById('out').hidden=false}''')
+
+page("savings/", "적금 이자 계산기 - 세후 수령액(15.4% 과세) | 바로툴",
+ "월 납입액, 금리, 기간으로 적금 만기 세후 수령액을 계산합니다. 단리·월복리, 일반과세 15.4%와 비과세 비교.",
+ '''<h1>적금 이자 계산기</h1><p class="sub">매달 같은 금액을 넣는 정기적금 기준이에요.</p>
+<div class="card"><label>월 납입액 (원)</label><input id="m" inputmode="numeric" value="500000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="3.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="12"></div></div>
+<div class="row"><div><label>이자 방식</label><select id="k"><option value="s">단리</option><option value="c">월복리</option></select></div><div><label>과세</label><select id="t"><option value="0.154">일반과세 15.4%</option><option value="0.014">세금우대 1.4%</option><option value="0">비과세</option></select></div></div><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div>만기 세후 수령액</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<h2>계산 방법</h2><p>단리 적금 이자 = 월 납입액 × 연 금리 × n(n+1)/2 ÷ 12. 월복리는 매달 이자가 원금에 붙어요. 이자소득세는 일반과세 기준 15.4%(소득세 14% + 지방소득세 1.4%)예요.</p>''',
+ '''function go(){const m=V('m'),r=V('r')/100,n=V('n'),tx=+document.getElementById('t').value;let it;if(document.getElementById('k').value==='s'){it=m*r*n*(n+1)/2/12}else{const i=r/12;let b=0;for(let k=0;k<n;k++)b=(b+m)*(1+i);it=b-m*n}
+const tax=Math.floor(it*tx/10)*10;document.getElementById('r1').textContent=W(m*n+it-tax);document.getElementById('tb').innerHTML=`<tr><td>원금</td><td>${W(m*n)}</td></tr><tr><td>세전 이자</td><td>${W(it)}</td></tr><tr><td>이자 세금</td><td>${W(tax)}</td></tr>`;document.getElementById('out').hidden=false}''')
+
+page("rent-convert/", "전월세 전환 계산기 - 보증금↔월세 환산 | 바로툴",
+ "전세 보증금을 월세로, 월세를 보증금으로 바꿔 계산합니다. 전환율을 직접 넣어 비교하세요.",
+ '''<h1>전월세 전환 계산기</h1><p class="sub">보증금 일부를 월세로 돌리거나, 월세를 보증금으로 바꿀 때 써요.</p>
+<div class="card"><label>변환 방향</label><select id="md"><option value="a">보증금 → 월세</option><option value="b">월세 → 보증금</option></select><label id="la">월세로 돌릴 보증금 (원)</label><input id="a" inputmode="numeric" value="50000000">
+<label>전환율 (연 %)</label><input id="r" inputmode="decimal" value="4.5"><p class="note">주택임대차보호법상 전환율 상한은 "한국은행 기준금리 + 2%"예요. 계약 시점의 기준금리를 확인해 넣어 주세요.</p><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div></div>
+<h2>계산 방법</h2><p>월세 = 전환할 보증금 × 전환율 ÷ 12. 보증금 = 월세 × 12 ÷ 전환율.</p>''',
+ '''document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
+function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false}''')
+
 page("about/", "바로툴 소개 | 바로툴", "바로툴은 회원가입 없이 바로 쓰는 무료 생활·업무 계산기 사이트입니다.",
  '''<h1>바로툴 소개</h1><div class="card"><p>바로툴은 월급, 알바비, 퇴직금, 연차, 세금처럼 자주 헷갈리는 숫자를 회원가입 없이 바로 계산할 수 있게 만든 무료 계산기 사이트예요.</p>
 <p>모든 계산은 여러분의 브라우저 안에서만 이뤄지고, 입력한 금액은 서버로 전송되거나 저장되지 않아요.</p>
@@ -115,6 +147,6 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>4. 개인정보 보호책임자</h2><p>바로툴 운영자 · simburoomgo@gmail.com</p>
 <h2>5. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 9일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","about/","contact/","privacy/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("CNAME").write_text("barotool.kr\n")

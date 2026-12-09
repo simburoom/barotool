@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
+<title>전월세 전환 계산기 - 보증금↔월세 환산 | 바로툴</title><meta name="description" content="전세 보증금을 월세로, 월세를 보증금으로 바꿔 계산합니다. 전환율을 직접 넣어 비교하세요."><link rel="canonical" href="https://barotool.kr/rent-convert/">
+<meta property="og:title" content="전월세 전환 계산기 - 보증금↔월세 환산 | 바로툴"><meta property="og:description" content="전세 보증금을 월세로, 월세를 보증금으로 바꿔 계산합니다. 전환율을 직접 넣어 비교하세요."><meta property="og:url" content="https://barotool.kr/rent-convert/"><meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css"></head><body>
+<header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
+<main><h1>전월세 전환 계산기</h1><p class="sub">보증금 일부를 월세로 돌리거나, 월세를 보증금으로 바꿀 때 써요.</p>
+<div class="card"><label>변환 방향</label><select id="md"><option value="a">보증금 → 월세</option><option value="b">월세 → 보증금</option></select><label id="la">월세로 돌릴 보증금 (원)</label><input id="a" inputmode="numeric" value="50000000">
+<label>전환율 (연 %)</label><input id="r" inputmode="decimal" value="4.5"><p class="note">주택임대차보호법상 전환율 상한은 "한국은행 기준금리 + 2%"예요. 계약 시점의 기준금리를 확인해 넣어 주세요.</p><button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div></div>
+<h2>계산 방법</h2><p>월세 = 전환할 보증금 × 전환율 ÷ 12. 보증금 = 월세 × 12 ÷ 전환율.</p></main>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
+<script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
+function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false}</script>
+</body></html>
