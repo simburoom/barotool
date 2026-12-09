@@ -29,6 +29,7 @@ const PlaceSchema = z.object({
   seoul_area: z.string(),
   park: z.string(),
   ukraine_region: z.string(),
+  subway_station: z.string(),
 });
 
 const PARSE_SYSTEM = `너는 '지금 현장' 검색의 장소 해석기다. 사용자가 입력한 검색어(장소·행사·놀이기구 등)를 받아 실시간 정보 수집용 정보를 채운다.
@@ -40,6 +41,7 @@ const PARSE_SYSTEM = `너는 '지금 현장' 검색의 장소 해석기다. 사�
 - lat/lon: 대표 좌표(모르면 0). timezone: IANA 이름.
 - seoul_area: 다음 목록 중 해당하는 서울 장소명 하나, 없으면 빈 문자열: ${SEOUL_AREAS.join(", ")}
 - park: 다음 키 중 해당하면 하나(everland, lotteworld, usj, tdl, tds), 놀이기구 이름(예: 티익스프레스→everland)도 포함, 없으면 빈 문자열.
+- subway_station: 검색어가 서울·수도권 지하철역이거나 역 바로 앞 장소면 역 이름('역' 글자 제외, 예: 강남, 홍대입구, 서울), 아니면 빈 문자열.
 - ukraine_region: 우크라이나 지역이면 영문 주 이름(예: Kyiv City), 아니면 빈 문자열.`;
 
 // ---------- 2단계: 요약 ----------
@@ -149,6 +151,24 @@ async function srcSeoul(env, area) {
     text: r.AREA_CONGEST_MSG, url: "https://data.seoul.go.kr/SeoulRtd/", time: new Date(r.PPLTN_TIME.replace(" ", "T") + ":00+09:00").toISOString(), official: true }];
 }
 
+const LINES = { 1001: "1호선", 1002: "2호선", 1003: "3호선", 1004: "4호선", 1005: "5호선", 1006: "6호선", 1007: "7호선", 1008: "8호선", 1009: "9호선",
+  1032: "GTX-A", 1063: "경의중앙선", 1065: "공항철도", 1067: "경춘선", 1075: "수인분당선", 1077: "신분당선", 1081: "경강선", 1092: "우이신설선", 1093: "서해선", 1094: "신림선" };
+// 서울 지하철 실시간 도착(서울 열린데이터광장). 역 이름으로 조회.
+async function srcSubway(env, station) {
+  const key = env.SEOUL_SUBWAY_KEY || env.SEOUL_KEY;
+  if (!key || !station) return null;
+  const d = await getJSON(`http://swopenapi.seoul.go.kr/api/subway/${key}/json/realtimeStationArrival/0/16/${encodeURIComponent(station)}`, {}, 6000);
+  const list = d.realtimeArrivalList;
+  if (!list) throw new Error(`subway ${d.code || d.status || ""} ${d.message || ""}`.slice(0, 200));
+  const seen = new Set();
+  const arr = list.map(x => {
+    const sec = +x.barvlDt || 0;
+    return { line: LINES[x.subwayId] || "", dest: (x.trainLineNm || "").split(" - ")[0], toward: (x.trainLineNm || "").split(" - ")[1] || "",
+      updn: x.updnLine, msg: sec > 0 ? `${Math.max(1, Math.round(sec / 60))}분 뒤` : (x.arvlMsg2 || "").replace(/\[|\]/g, ""), at: x.recptnDt };
+  }).filter(x => { const k = x.line + x.dest + x.msg; if (seen.has(k)) return false; seen.add(k); return true; });
+  return { station, arrivals: arr.slice(0, 10) };
+}
+
 async function srcPark(key) {
   if (!PARKS[key]) return [];
   const groups = await getJSON("https://queue-times.com/parks.json");
@@ -218,6 +238,7 @@ async function build(q, env) {
   const jobs = {
     weather: srcWeather(p),
     photo: srcPhoto(p),
+    subway: srcSubway(env, p.subway_station),
     gnews_ko: srcGoogleNews(koQ, "ko"),
     gnews_local: p.news_hl && p.news_hl !== "ko" && p.local_query ? srcGoogleNews(p.local_query, p.news_hl) : Promise.resolve([]),
     bsky: srcBluesky(env, p.news_hl === "ko" ? koQ : (p.local_query || p.place_en)),
@@ -256,7 +277,7 @@ async function build(q, env) {
 
   const now = Date.now(), H48 = 48 * 3600e3;
   const seen = new Set();
-  let items = keys.filter(k => k !== "weather" && k !== "photo").flatMap(k => got[k] || [])
+  let items = keys.filter(k => k !== "weather" && k !== "photo" && k !== "subway").flatMap(k => got[k] || [])
     .filter(x => x && (x.title || x.text) && x.time && now - new Date(x.time) < H48 && now - new Date(x.time) > -3600e3)
     .filter(x => { const k = (x.title || x.text).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
   items.sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || new Date(b.time) - new Date(a.time));
@@ -267,6 +288,7 @@ async function build(q, env) {
   const material = [
     `검색어: ${q}`, `장소: ${p.place_ko} (${p.place_en}), 현지 시각 ${w?.local_time || "알 수 없음"}`,
     w ? `날씨(예보 모델 기준): ${w.temp}°C, 기호 ${w.code}, 1시간 강수 ${w.mm}mm, 바람 ${w.wind}m/s` : "날씨: 없음",
+    got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
     webNotes ? "웹 검색 조사 메모(각 줄의 시점 표기를 따른다):\n" + webNotes : "",
@@ -278,7 +300,7 @@ async function build(q, env) {
   });
   return {
     query: q, place: { ko: p.place_ko, en: p.place_en, found: p.found, timezone: p.timezone },
-    as_of: new Date().toISOString(), summary: sum.parsed_output, weather: w || null, photo: got.photo || null,
+    as_of: new Date().toISOString(), summary: sum.parsed_output, weather: w || null, photo: got.photo || null, subway: got.subway || null,
     items: items.map((x, i) => ({ i, rel: !sum.parsed_output?.relevant || sum.parsed_output.relevant.includes(i), src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
       time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, rides: x.rides })),
     sources_failed: errors,

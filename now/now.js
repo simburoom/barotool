@@ -59,6 +59,7 @@ function aiCard(a){
   const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
   const pts=(s.points||[]).map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('');
   const w=a.weather;
+  const sb=a.subway&&a.subway.arrivals&&a.subway.arrivals.length?`<div class="card"><h2>${E(a.subway.station)}역 지금 도착 열차</h2><table>${a.subway.arrivals.map(x=>`<tr><td><b>${E(x.line)}</b> ${E(x.dest)} <span class="note">${E(x.toward)}</span></td><td><span class="w g">${E(x.msg)}</span></td></tr>`).join('')}</table><p class="note">출처 서울시 지하철 실시간 도착정보 · 실제와 1~2분 차이 날 수 있어요</p></div>`:'';
   const lives=it.filter(x=>x.thumb&&x.rel!==false).slice(0,4).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block"><b style="color:#c53030">● LIVE</b> ${E(x.title).slice(0,40)}</a>`).join('');
   const ph=a.photo?`<a href="${E(a.photo.page)}" target="_blank" rel="noopener"><img src="${E(a.photo.url)}" alt="${E(a.place&&a.place.ko||'')}" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block"></a><p class="note" style="margin:4px 0 10px">자료 사진(지금 모습 아님) · 출처 ${E(a.photo.credit)}</p>`:'';
   const src=it.filter(x=>x.rel!==false).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
@@ -66,6 +67,7 @@ function aiCard(a){
   <p class="s" style="font-size:18px;font-weight:700;margin:6px 0">${E(s.headline||'')}</p><ul style="padding-left:18px;margin:6px 0">${pts}</ul>
   ${w?`<p class="note">현지 ${E(w.local_time)} · ${w.temp!=null?Math.round(w.temp)+'°':''} ${E(SKYK(w.code))}${w.mm?` · 1시간 ${w.mm}mm`:''}</p>`:''}
   <p class="note">AI가 공개된 최신 자료를 요약했어요. ${a.cached?'(최근 15분 내 결과)':''} 사실과 다를 수 있으니 근거를 확인하세요.</p></div>
+  ${sb}
   ${lives?`<div class="card"><h2>지금 라이브 영상</h2><div style="display:flex;gap:10px;overflow-x:auto">${lives}</div></div>`:''}
   ${src?`<div class="card"><h2>근거 자료 (최신순)</h2>${src}</div>`:''}`;
 }
