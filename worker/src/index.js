@@ -123,10 +123,12 @@ async function srcBluesky(env, q) {
 }
 
 // 스레드 공식 키워드 검색(최신순, 최근 24시간). 심사 승인 전에는 본인 글만 검색된다.
+const threadsToken = async env => (env.KV && (await env.KV.get("threads_token"))) || env.THREADS_TOKEN || "";
 async function srcThreads(env, q) {
-  if (!env.THREADS_TOKEN) return [];
+  const token = await threadsToken(env);
+  if (!token) return [];
   const since = Math.floor(Date.now() / 1000) - 86400;
-  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username&access_token=${env.THREADS_TOKEN}`, {}, 6000);
+  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username&access_token=${token}`, {}, 6000);
   return (d.data || []).filter(x => x.text).map(x => ({ src: "스레드", text: cut(strip(x.text), 240), url: x.permalink,
     site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString() }));
 }
@@ -168,6 +170,37 @@ async function srcUkraine(env, region) {
   const hit = act.filter(a => JSON.stringify(a).toLowerCase().includes(region.toLowerCase().split(" ")[0]));
   return [{ src: "우크라이나 공습경보", title: hit.length ? `${region} 현재 경보 발령 중 (${hit.map(a => a.alert_type).join(", ")})` : `${region} 현재 발령된 경보 없음`,
     url: "https://alerts.in.ua/", time: new Date().toISOString(), official: true }];
+}
+
+// ---------- 스레드 로그인(검색 권한 포함 토큰 발급) ----------
+const TH_REDIRECT = url => `${url.origin}/oauth/threads/callback`;
+const page = (msg, status = 200) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;padding:24px;line-height:1.6"><h2>바로툴 스레드 연결</h2><p>${msg}</p>`,
+  { status, headers: { "content-type": "text/html; charset=utf-8" } });
+async function threadsOAuth(url, env) {
+  if (!env.KV || !env.THREADS_APP_ID || !env.THREADS_APP_SECRET) return page("서버 설정이 아직 없습니다(THREADS_APP_ID, THREADS_APP_SECRET).", 503);
+  if (url.pathname === "/oauth/threads/start") {
+    const state = crypto.randomUUID();
+    await env.KV.put("th_state_" + state, "1", { expirationTtl: 600 });
+    return Response.redirect(`https://threads.com/oauth/authorize?client_id=${env.THREADS_APP_ID}&redirect_uri=${encodeURIComponent(TH_REDIRECT(url))}&scope=threads_basic,threads_keyword_search&response_type=code&state=${state}`, 302);
+  }
+  const state = url.searchParams.get("state") || "", code = url.searchParams.get("code");
+  if (!code) return page("연결이 취소되었습니다.", 400);
+  if (!(await env.KV.get("th_state_" + state))) return page("연결 요청이 만료되었습니다. 처음부터 다시 시도해 주세요.", 400);
+  await env.KV.delete("th_state_" + state);
+  const short = await getJSON("https://graph.threads.com/oauth/access_token", { method: "POST",
+    body: new URLSearchParams({ client_id: env.THREADS_APP_ID, client_secret: env.THREADS_APP_SECRET, grant_type: "authorization_code", redirect_uri: TH_REDIRECT(url), code }) }, 8000);
+  const owner = await env.KV.get("threads_owner");
+  if (owner && owner !== String(short.user_id)) return page("이미 다른 계정이 연결되어 있어 바꿀 수 없습니다.", 403);
+  const long = await getJSON(`https://graph.threads.com/access_token?grant_type=th_exchange_token&client_secret=${env.THREADS_APP_SECRET}&access_token=${short.access_token}`, {}, 8000);
+  await env.KV.put("threads_token", long.access_token);
+  await env.KV.put("threads_owner", String(short.user_id));
+  return page("연결 완료! 이 창은 닫아도 됩니다.");
+}
+async function refreshThreads(env) {
+  const t = env.KV && (await env.KV.get("threads_token"));
+  if (!t) return;
+  const d = await getJSON(`https://graph.threads.com/refresh_access_token?grant_type=th_refresh_token&access_token=${t}`, {}, 8000);
+  if (d.access_token) await env.KV.put("threads_token", d.access_token);
 }
 
 // ---------- 메인 ----------
@@ -253,11 +286,16 @@ async function build(q, env) {
 }
 
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message))); },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origin = req.headers.get("origin") || "";
     const cors = { "access-control-allow-origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0], vary: "origin" };
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET" } });
+    if (url.pathname.startsWith("/oauth/threads/")) {
+      try { return await threadsOAuth(url, env); }
+      catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
+    }
     if (url.pathname !== "/api/now") return json({ error: "not found" }, 404, cors);
     const q = (url.searchParams.get("q") || "").trim().replace(/\s+/g, " ").slice(0, 60);
     if (q.length < 2) return json({ error: "검색어를 2글자 이상 입력하세요" }, 400, cors);
