@@ -90,40 +90,15 @@ async function srcWeather(p) {
       new Date().toLocaleString("ko-KR", { timeZone: p.timezone || "UTC", hour: "numeric", minute: "2-digit", weekday: "short" }) };
 }
 
-async function srcGdelt(p) {
-  const q = `"${p.place_en}"` + (p.gdelt_lang && p.gdelt_lang !== "english" ? ` sourcelang:${p.gdelt_lang}` : "");
-  const d = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&format=json&timespan=24h&sort=datedesc&maxrecords=15`, {}, 9000);
-  return (d.articles || []).map(a => ({ src: "세계뉴스", title: a.title, url: a.url, site: a.domain,
-    time: a.seendate?.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z") }));
-}
-
-async function srcGoogleNews(query, hl) {
+const srcGoogleNews = (query, hl) => gnewsOnce(query, hl).catch(() => gnewsOnce(query, hl));
+async function gnewsOnce(query, hl) {
   const gl = { ko: "KR", ja: "JP", fr: "FR", uk: "UA", en: "US", de: "DE", es: "ES", zh: "TW" }[hl] || "US";
-  const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(query + " when:1d")}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`);
+  const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(query + " when:1d")}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`, {}, 6000);
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 12).map(m => {
     const g = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [])[1] || "";
     return { src: "뉴스", title: strip(g("title").replace(/<!\[CDATA\[|\]\]>/g, "")), url: strip(g("link")),
       site: strip(g("source")), time: new Date(g("pubDate")).toISOString() };
   });
-}
-
-async function srcNaver(env, q) {
-  if (!env.NAVER_ID || !env.NAVER_SECRET) return [];
-  const h = { "X-Naver-Client-Id": env.NAVER_ID, "X-Naver-Client-Secret": env.NAVER_SECRET };
-  const kinds = [["news", "뉴스"], ["blog", "블로그"], ["cafearticle", "카페"]];
-  const res = await Promise.allSettled(kinds.map(([k]) =>
-    getJSON(`https://openapi.naver.com/v1/search/${k}.json?query=${encodeURIComponent(q)}&display=10&sort=date`, { headers: h })));
-  const out = [];
-  res.forEach((r, i) => {
-    if (r.status !== "fulfilled") return;
-    for (const it of r.value.items || []) {
-      const t = it.pubDate ? new Date(it.pubDate).toISOString()
-        : it.postdate ? `${it.postdate.slice(0, 4)}-${it.postdate.slice(4, 6)}-${it.postdate.slice(6, 8)}T12:00:00+09:00` : null;
-      out.push({ src: kinds[i][1], title: strip(it.title), text: cut(strip(it.description), 200),
-        url: it.originallink || it.link, time: t, date_only: !!it.postdate });
-    }
-  });
-  return out;
 }
 
 async function srcBluesky(env, q) {
@@ -189,10 +164,8 @@ async function build(q, env) {
   const koQ = p.place_ko || q;
   const jobs = {
     weather: srcWeather(p),
-    gdelt: p.place_en ? srcGdelt(p) : Promise.resolve([]),
     gnews_ko: srcGoogleNews(koQ, "ko"),
     gnews_local: p.news_hl && p.news_hl !== "ko" && p.local_query ? srcGoogleNews(p.local_query, p.news_hl) : Promise.resolve([]),
-    naver: srcNaver(env, koQ),
     bsky: srcBluesky(env, p.news_hl === "ko" ? koQ : (p.local_query || p.place_en)),
     yt: srcYoutubeLive(env, koQ),
     seoul: srcSeoul(env, p.seoul_area),
@@ -251,7 +224,7 @@ export default {
 
     try {
       const data = await build(q, env);
-      ctx.waitUntil(cache.put(cacheKey, json(data, 200, { "cache-control": `public, max-age=${CACHE_SEC}` })));
+      if (data.items.length) ctx.waitUntil(cache.put(cacheKey, json(data, 200, { "cache-control": `public, max-age=${CACHE_SEC}` })));
       return json(data, 200, cors);
     } catch (e) {
       console.log("build error", e?.message);

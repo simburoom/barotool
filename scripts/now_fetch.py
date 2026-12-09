@@ -4,7 +4,6 @@ GitHub Actions가 20분마다 실행해 now/data.json 을 갱신한다.
 - 놀이공원 대기시간: Queue-Times.com 무료 API (출처 표기 필수, 5분 갱신)
 - 날씨: MET Norway Locationforecast (CC BY 4.0, 상업 이용 가능, User-Agent 필수)
 - 서울 혼잡도: 서울 실시간 도시데이터 (SEOUL_KEY 있을 때만)
-- 최신 블로그·카페 글: 네이버 검색 API sort=date (NAVER_ID/NAVER_SECRET 있을 때만)
 키가 없거나 한 소스가 실패해도 나머지는 그대로 만든다.
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
@@ -134,25 +133,6 @@ def parks():
     return out
 
 
-def naver(q, n=5):
-    cid, sec = os.environ.get("NAVER_ID"), os.environ.get("NAVER_SECRET")
-    if not (cid and sec):
-        return []
-    res = []
-    for kind in ("blog", "cafearticle"):
-        try:
-            d = get(f"https://openapi.naver.com/v1/search/{kind}.json?query={urllib.parse.quote(q)}&display={n}&sort=date",
-                    {"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": sec})
-        except Exception as e:
-            print("naver 실패", q, kind, e, file=sys.stderr)
-            continue
-        for it in d.get("items", []):
-            res.append({"src": "블로그" if kind == "blog" else "카페", "title": re.sub("<[^>]+>", "", it["title"]),
-                        "link": it["link"], "date": it.get("postdate", "")})
-    res.sort(key=lambda x: x["date"], reverse=True)
-    return res[:n]
-
-
 def seoul():
     key = os.environ.get("SEOUL_KEY")
     if not key:
@@ -180,7 +160,6 @@ def main():
             print("weather 실패", p["key"], e, file=sys.stderr)
         if p["key"] in pk:
             item.update(pk[p["key"]])
-        item["posts"] = naver(p["name"])
         data["places"].append(item)
     for key, name, lat, lon, al in CITIES:
         item = {"key": key, "type": "city", "name": name, "aliases": al, "tag": name}

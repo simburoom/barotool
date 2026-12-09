@@ -17,8 +17,6 @@ jobs:
           python-version: "3.12"
       - name: Fetch
         env:
-          NAVER_ID: ${{ secrets.NAVER_ID }}
-          NAVER_SECRET: ${{ secrets.NAVER_SECRET }}
           SEOUL_KEY: ${{ secrets.SEOUL_KEY }}
         run: python scripts/now_fetch.py
       - name: Commit
