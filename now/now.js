@@ -59,7 +59,7 @@ function aiCard(a){
   const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
   const pts=(s.points||[]).map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('');
   const w=a.weather;
-  const src=it.slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)} · ${x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  const src=it.filter(x=>x.rel!==false).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)} · ${x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   return `<div class="card" id="ai"><h2>${E(a.place&&a.place.ko||a.query)} 지금 상황 <span class="badge w ${LV[s.level]||''}">${E(s.level||'')}</span></h2>
   <p class="s" style="font-size:18px;font-weight:700;margin:6px 0">${E(s.headline||'')}</p><ul style="padding-left:18px;margin:6px 0">${pts}</ul>
   ${w?`<p class="note">현지 ${E(w.local_time)} · ${w.temp!=null?Math.round(w.temp)+'°':''} ${E(SKYK(w.code))}${w.mm?` · 1시간 ${w.mm}mm`:''}</p>`:''}
