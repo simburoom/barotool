@@ -50,39 +50,63 @@ function crowdCard(p){const c=p.crowd;if(!c)return'';
   return `<div class="card"><h2>${E(p.name)} 지금 인파<span class="badge">${E(c.lvl||'')}</span></h2><p>${E(c.msg||'')}</p><p class="note">추정 ${E(c.min)}~${E(c.max)}명 · ${E(c.at)} 기준 · 출처 서울 실시간 도시데이터</p></div>`}
 function postsCard(p){if(!p.posts||!p.posts.length)return'';
   return `<div class="card"><h2>최근 올라온 후기</h2>${p.posts.map(x=>`<a class="post" href="${E(x.link)}" target="_blank" rel="noopener"><small>${E(x.src)} ${E(x.date.replace(/(\d{4})(\d\d)(\d\d)/,'$2.$3'))}</small>${E(x.title)}</a>`).join('')}</div>`}
-let API=null,AIQ='';
-const LV={'평소':'g','붐빔':'y','주의':'y','위험':'r','정보 부족':''};
-function aiCard(a){
-  if(a==='loading')return '<div class="card" id="ai"><h2>지금 상황 요약</h2><p class="note">방금 올라온 뉴스·글·공공 데이터를 모으는 중… (5~15초)</p></div>';
-  if(!a||a.error)return a&&a.error?`<div class="card" id="ai"><p class="note">${E(a.error)}</p></div>`:'';
-  const s=a.summary||{},it=a.items||[];
-  const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
-  const pts=(s.points||[]).map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('');
-  const w=a.weather;
-  const sb=a.subway&&a.subway.arrivals&&a.subway.arrivals.length?`<div class="card"><h2>${E(a.subway.station)}역 지금 도착 열차</h2><table>${a.subway.arrivals.map(x=>`<tr><td><b>${E(x.line)}</b> ${E(x.dest)} <span class="note">${E(x.toward)}</span></td><td><span class="w g">${E(x.msg)}</span></td></tr>`).join('')}</table><p class="note">출처 서울시 지하철 실시간 도착정보 · 실제와 1~2분 차이 날 수 있어요</p></div>`:'';
-  const lives=it.filter(x=>x.thumb&&x.rel!==false).slice(0,4).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block"><b style="color:#c53030">● LIVE</b> ${E(x.title).slice(0,40)}</a>`).join('');
-  const ph=a.photo?`<a href="${E(a.photo.page)}" target="_blank" rel="noopener"><img src="${E(a.photo.url)}" alt="${E(a.place&&a.place.ko||'')}" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block"></a><p class="note" style="margin:4px 0 10px">자료 사진(지금 모습 아님) · 출처 ${E(a.photo.credit)}</p>`:'';
-  const src=it.filter(x=>x.rel!==false).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
-  return `<div class="card" id="ai">${ph}<h2>${E(a.place&&a.place.ko||a.query)} 지금 상황 <span class="badge w ${LV[s.level]||''}">${E(s.level||'')}</span></h2>
-  <p class="s" style="font-size:18px;font-weight:700;margin:6px 0">${E(s.headline||'')}</p><ul style="padding-left:18px;margin:6px 0">${pts}</ul>
-  ${w?`<p class="note">현지 ${E(w.local_time)} · ${w.temp!=null?Math.round(w.temp)+'°':''} ${E(SKYK(w.code))}${w.mm?` · 1시간 ${w.mm}mm`:''}</p>`:''}
-  <p class="note">AI가 공개된 최신 자료를 요약했어요. ${a.cached?'(최근 15분 내 결과)':''} 사실과 다를 수 있으니 근거를 확인하세요.</p></div>
-  ${sb}
-  ${lives?`<div class="card"><h2>지금 라이브 영상</h2><div style="display:flex;gap:10px;overflow-x:auto">${lives}</div></div>`:''}
-  ${src?`<div class="card"><h2>근거 자료 (최신순)</h2>${src}</div>`:''}`;
+let API=null;
+const LV={'평소':'g','붐빔':'y','주의':'y','위험':'r'};
+const TIP={'옷차림':'🧥','우산':'☂️','인파':'👥','대기':'⏱️','교통':'🚇','안전':'⚠️','일정':'🗓️','대안':'💡','현지 소식':'📰'};
+function SKYK(c){c=String(c||'').replace(/_(day|night|polartwilight)$/,'');const m={clearsky:'맑음',fair:'대체로 맑음',partlycloudy:'구름 조금',cloudy:'흐림',fog:'안개',rain:'비',lightrain:'약한 비',heavyrain:'강한 비',rainshowers:'소나기',lightrainshowers:'약한 소나기',heavyrainshowers:'강한 소나기',snow:'눈',lightsnow:'약한 눈',heavysnow:'많은 눈',snowshowers:'눈 소나기',sleet:'진눈깨비',lightsleet:'약한 진눈깨비'};return m[c.replace('andthunder','')]||''}
+function wxLine(w){if(!w)return'';const t=w.tomorrow;
+  return `<p class="note">현지 ${E(w.local_time)} · ${Math.round(w.temp)}°${Math.round(w.feels)!==Math.round(w.temp)?` (체감 ${Math.round(w.feels)}°)`:''} ${E(SKYK(w.code))}${t?` · 내일 낮 ${Math.round(t.min)}~${Math.round(t.max)}° ${E(SKYK(t.code))}`:''}</p>`}
+function factCards(a){
+  let h='';
+  const pk=a.park;
+  if(pk&&pk.ride_hit)h+=`<div class="card"><h2>${E(pk.ride_hit.name)} 지금 대기</h2><div class="big">${pk.ride_hit.wait}분</div><p class="note">공원 평균 대기 ${pk.avg}분 · 5분마다 갱신</p></div>`;
+  if(pk&&pk.rides&&pk.rides.length)h+=`<div class="card"><h2>지금 대기시간</h2><table>${pk.rides.slice(0,8).map(r=>`<tr><td>${E(r.name)}</td><td><span class="w ${wcls(r.wait)}">${r.wait}분</span></td></tr>`).join('')}</table><p class="note">평균 대기 ${pk.avg}분</p></div>`;
+  const sb=a.subway;
+  if(sb&&sb.arrivals&&sb.arrivals.length)h+=`<div class="card"><h2>${E(sb.station)}역 지금 도착 열차</h2><table>${sb.arrivals.map(x=>`<tr><td><b>${E(x.line)}</b> ${E(x.dest)} <span class="note">${E(x.toward)}</span></td><td><span class="w g">${E(x.msg)}</span></td></tr>`).join('')}</table><p class="note">서울시 지하철 실시간 도착정보 · 1~2분 차이 날 수 있어요</p></div>`;
+  return h;
 }
-function SKYK(c){c=String(c||'').replace(/_(day|night|polartwilight)$/,'');const m={clearsky:'맑음',fair:'대체로 맑음',partlycloudy:'구름 조금',cloudy:'흐림',fog:'안개',rain:'비',lightrain:'약한 비',heavyrain:'강한 비',rainshowers:'소나기',snow:'눈',lightsnow:'약한 눈',heavysnow:'폭설',snowshowers:'눈 소나기',sleet:'진눈깨비'};return m[c.replace('andthunder','')]||c}
+function photoHtml(ph,alt){return ph?`<a href="${E(ph.page)}" target="_blank" rel="noopener"><img src="${E(ph.url)}" alt="${E(alt||'')}" loading="lazy" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block"></a><p class="note" style="margin:4px 0 10px">자료 사진 · ${E(ph.credit)}</p>`:''}
+function aiCard(st){
+  if(!st)return'';
+  const q=st.quick,a=st.full,base=a&&!a.error?a:q;
+  if(!base||base.error){
+    if(st.loading)return '<div class="card" id="ai"><h2>지금 상황 알아보는 중…</h2><p class="note">실시간 데이터를 모으고 있어요.</p></div>';
+    return '<div class="card" id="ai"><p class="note">잠시 후 다시 검색해 주세요.</p></div>';
+  }
+  const name=E(base.place&&base.place.ko||base.query),photo=photoHtml((q&&q.photo)||base.photo,name);
+  const s=a&&!a.error&&a.summary||null,it=a&&a.items||[];
+  let h=`<div class="card" id="ai">${photo}<h2>${name} 지금 ${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
+  if(s){
+    const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
+    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(s.headline)}</p>`;
+    h+=(s.tips||[]).map(t=>`<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f4"><div style="flex:0 0 auto;font-size:20px">${TIP[t.label]||'•'}</div><div><b>${E(t.label)}</b><br>${E(t.text)}</div></div>`).join('');
+    if((s.points||[]).length)h+=`<ul style="padding-left:18px;margin:10px 0 4px;color:#3a4252;font-size:14px">${s.points.map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('')}</ul>`;
+  }else{
+    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(base.advice||'')}</p>`;
+    if(base.crowd)h+=`<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f4"><div style="font-size:20px">👥</div><div><b>인파 ${E(base.crowd.level||'')}</b><br>${E((base.crowd.text||'').split(' 앞으로 예측')[0])}</div></div>`;
+    if(st.loading)h+=`<p class="note" style="margin-top:8px">방금 올라온 소식과 영상을 더 찾는 중…</p>`;
+  }
+  h+=wxLine(base.weather)+`<p class="note">실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.</p></div>`;
+  h+=factCards(q||a||{});
+  const vids=it.filter(x=>x.thumb&&x.rel!==false).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
+  if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
+  const src=it.filter(x=>x.rel!==false&&!x.thumb).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
+  return h;
+}
 let AIRES={};
 function ai(q){
-  if(!API||!q||AIRES[q])return;AIRES[q]='loading';
-  fetch(API+'/api/now?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{AIRES[q]=d}).catch(()=>{AIRES[q]={error:'지금은 요약을 가져오지 못했어요.'}}).finally(()=>{if($('#q').value.trim()===q)render(q)});
+  if(!API||!q||AIRES[q])return;const st=AIRES[q]={loading:true};
+  const u=API+'/api/now?q='+encodeURIComponent(q),done=()=>{if($('#q').value.trim()===q)render(q)};
+  fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d}).catch(()=>{}).finally(done);
+  fetch(u).then(r=>r.json()).then(d=>{st.full=d}).catch(()=>{st.full={error:1}}).finally(()=>{st.loading=false;done()});
 }
 function render(q){
   const out=$('#out');if(!q){out.innerHTML='';return}
-  if(!D){out.innerHTML='<div class="card">불러오는 중…</div>';return}
-  const {hits,ride}=search(q);let h=API?aiCard(AIRES[q]):'';
+  if(!D&&!API){out.innerHTML='<div class="card">불러오는 중…</div>';return}
+  const {hits,ride}=D?search(q):{hits:[],ride:null};let h=API?aiCard(AIRES[q]):'';
   if(!hits.length&&!API)h+=`<div class="card"><h2>“${E(q)}”</h2><p class="note">아직 바로툴이 직접 모으는 장소가 아니에요. 아래에서 지금 올라오는 글을 바로 확인하세요.</p></div>`;
-  for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
+  if(!API)for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
   h+=links(clean(q)?q.replace(/\s*(날씨|대기시간|지금|현재|상황)\s*/g,' ').trim()||q:q,hits[0]&&hits[0].tag);
   out.innerHTML=h;
 }

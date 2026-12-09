@@ -42,6 +42,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SEOUL_KEY: ${{ secrets.SEOUL_KEY }}
+          SEOUL_SUBWAY_KEY: ${{ secrets.SEOUL_SUBWAY_KEY }}
           BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
           BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
@@ -51,7 +52,7 @@ jobs:
           ALERTS_UA_TOKEN: ${{ secrets.ALERTS_UA_TOKEN }}
         run: |
           node -e '
-            const k=["ANTHROPIC_API_KEY","SEOUL_KEY","BSKY_HANDLE","BSKY_APP_PASSWORD","YOUTUBE_KEY","THREADS_TOKEN","THREADS_APP_ID","THREADS_APP_SECRET","ALERTS_UA_TOKEN"];
+            const k=["ANTHROPIC_API_KEY","SEOUL_KEY","SEOUL_SUBWAY_KEY","BSKY_HANDLE","BSKY_APP_PASSWORD","YOUTUBE_KEY","THREADS_TOKEN","THREADS_APP_ID","THREADS_APP_SECRET","ALERTS_UA_TOKEN"];
             const o={};for(const n of k)if(process.env[n])o[n]=process.env[n];
             require("fs").writeFileSync("/tmp/s.json",JSON.stringify(o));console.log("secrets:",Object.keys(o).join(","));'
           npx wrangler secret bulk /tmp/s.json
@@ -61,8 +62,10 @@ jobs:
         run: |
           sleep 20
           echo "oauth start: $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" "${{ steps.deploy.outputs.url }}/oauth/threads/start" | sed -E "s/client_id=[0-9]+/client_id=***/; s/state=[^&]+/state=***/")"
-          for q in "이태원"; do
-            echo "=== $q"
+          for q in "오사카" "티익스프레스" "강남역" "에버랜드"; do
+            echo "=== quick $q"
+            curl -sS -G --max-time 60 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -d stage=quick -w "\nHTTP %{http_code} %{time_total}s\n" || true
+            echo "=== full $q"
             curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
           done
       - name: Save API URL for the site
