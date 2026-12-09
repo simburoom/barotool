@@ -1,7 +1,7 @@
 name: deploy-now-api
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-ukdela]
     paths: ["worker/**", ".github/workflows/deploy-worker.yml"]
   workflow_dispatch:
 permissions:
@@ -57,4 +57,4 @@ jobs:
           git config user.name "barotool-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add now/api.json
-          git diff --cached --quiet || (git commit -m "now: API 주소 갱신" && git push)
+          git diff --cached --quiet || (git commit -m "now: API 주소 갱신" && git push origin HEAD:${{ github.ref_name }})
