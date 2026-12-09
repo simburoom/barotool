@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>퇴직금 계산기 2026 - 평균임금으로 바로 계산 | 바로툴</title><meta name="description" content="입사일, 퇴사일, 최근 3개월 급여로 퇴직금을 계산합니다. 상여금·연차수당 반영, 무료."><link rel="canonical" href="https://barotool.kr/severance/">
+<meta property="og:title" content="퇴직금 계산기 2026 - 평균임금으로 바로 계산 | 바로툴"><meta property="og:description" content="입사일, 퇴사일, 최근 3개월 급여로 퇴직금을 계산합니다. 상여금·연차수당 반영, 무료."><meta property="og:url" content="https://barotool.kr/severance/"><meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css"></head><body>
+<header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
+<main><h1>퇴직금 계산기</h1><p class="sub">1년 이상, 주 15시간 이상 일했다면 퇴직금을 받을 수 있어요.</p>
+<div class="card"><div class="row"><div><label>입사일</label><input type="date" id="s" value="2024-01-02"></div><div><label>퇴사일 (마지막 근무 다음 날)</label><input type="date" id="e" value="2026-12-31"></div></div>
+<label>최근 3개월 급여 합계 (세전, 원)</label><input id="p3" inputmode="numeric" value="9000000">
+<div class="row"><div><label>연간 상여금 (원)</label><input id="bo" inputmode="numeric" value="0"></div><div><label>연차수당 (원)</label><input id="lv" inputmode="numeric" value="0"></div></div>
+<button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>예상 퇴직금 (세전)</div><div class="big" id="r1"></div><table id="tb"></table>
+<p class="note">퇴직소득세는 반영하지 않았어요. 실제 지급액은 회사 규정과 세금에 따라 달라요.</p></div>
+<h2>계산 방법</h2><p>1일 평균임금 = (최근 3개월 급여 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 최근 3개월 일수. 퇴직금 = 1일 평균임금 × 30 × (재직일수 ÷ 365).</p></main>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const r=BT.severance({start:document.getElementById('s').value,end:document.getElementById('e').value,last3Pay:V('p3'),annualBonus:V('bo'),annualLeavePay:V('lv')});
+document.getElementById('out').hidden=false;if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>재직기간이 1년 미만이에요.</td><td></td></tr>';return}
+document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>재직일수</td><td>${r.days.toLocaleString()}일</td></tr><tr><td>1일 평균임금</td><td>${W(r.avgDaily)}</td></tr>`}</script>
+</body></html>

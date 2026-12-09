@@ -1,0 +1,66 @@
+import pathlib
+SITE="https://barotool.kr"
+def page(path,title,desc,body,script=""):
+    canon=SITE+"/"+path
+    html=f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canon}">
+<meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css"></head><body>
+<header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
+<main>{body}</main>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');{script}</script>
+</body></html>'''
+    p=pathlib.Path(path or ".")/"index.html"; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(html,encoding="utf-8")
+
+page("", "바로툴 - 월급 실수령액·주휴수당·퇴직금 무료 계산기 (2026)",
+ "2026년 기준 월급 실수령액, 주휴수당, 퇴직금을 바로 계산하세요. 회원가입 없이 무료.",
+ '''<h1>바로 쓰는 무료 계산기</h1><p class="sub">2026년 요율 기준, 회원가입 없이 바로 계산하세요.</p>
+<div class="list"><a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
+<a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
+<a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a></div>''')
+
+page("salary/", "월급 실수령액 계산기 2026 - 4대보험·소득세 공제 후 금액 | 바로툴",
+ "2026년 국민연금 4.75%, 건강보험 3.595% 등 최신 요율로 월급 실수령액을 계산합니다. 연봉·월급 모두 가능.",
+ '''<h1>월급 실수령액 계산기</h1><p class="sub">2026년 4대보험 요율과 근로소득 간이세액 방식으로 계산해요.</p>
+<div class="card"><label>급여 구분</label><select id="mode"><option value="m">월급</option><option value="y">연봉</option></select>
+<label>금액 (원)</label><input id="amt" inputmode="numeric" value="3,000,000">
+<div class="row"><div><label>비과세액 (월, 식대 등)</label><input id="nt" inputmode="numeric" value="200,000"></div>
+<div><label>부양가족 수 (본인 포함)</label><select id="fam"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
+<button onclick="go()">계산하기</button></div>
+<div class="card" id="out" hidden><div>예상 월 실수령액</div><div class="big" id="net"></div><table id="tb"></table>
+<p class="note">소득세는 간이세액표 산출 방식을 따른 추정치라 실제 급여명세서와 수천 원 차이가 날 수 있어요. 자녀 세액공제는 반영하지 않았어요.</p></div>
+<h2>2026년 근로자 부담 요율</h2><table><tr><td>국민연금</td><td>4.75% (기준소득월액 41만~659만 원)</td></tr><tr><td>건강보험</td><td>3.595%</td></tr><tr><td>장기요양보험</td><td>건강보험료의 13.14%</td></tr><tr><td>고용보험</td><td>0.9%</td></tr></table>
+<h2>계산 방법</h2><p>과세 대상 급여(월급 − 비과세액)에 각 요율을 곱해 4대보험을 구하고, 근로소득공제·인적공제·연금보험료공제를 뺀 과세표준에 기본세율을 적용해 연간 소득세를 구한 뒤 12로 나눠요. 지방소득세는 소득세의 10%예요.</p>''',
+ '''document.getElementById('amt').addEventListener('input',e=>{const v=e.target.value.replace(/[^0-9]/g,'');e.target.value=v?(+v).toLocaleString('ko-KR'):''});
+function go(){let a=V('amt');if(document.getElementById('mode').value==='y')a=a/12;const r=BT.netPay({monthly:a,nonTaxable:V('nt'),family:+document.getElementById('fam').value});
+document.getElementById('net').textContent=W(r.net);const rows=[['국민연금',r.pension],['건강보험',r.health],['장기요양',r.ltc],['고용보험',r.employ],['소득세',r.tax],['지방소득세',r.local],['공제 합계',r.total]];
+document.getElementById('tb').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${W(v)}</td></tr>`).join('');document.getElementById('out').hidden=false;}''')
+
+page("juhyu/", "주휴수당 계산기 2026 - 최저시급 10,320원 기준 | 바로툴",
+ "주 15시간 이상 일하면 받는 주휴수당을 계산합니다. 2026년 최저시급 10,320원 기준, 월 환산액까지.",
+ '''<h1>주휴수당 계산기</h1><p class="sub">1주 소정근로시간이 15시간 이상이면 주휴수당을 받아요.</p>
+<div class="card"><div class="row"><div><label>시급 (원)</label><input id="hw" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="20"></div></div>
+<button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>1주 주휴수당</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<h2>계산 방법</h2><p>주휴수당 = (1주 근무시간 ÷ 40) × 8 × 시급. 주 40시간 이상이면 8시간분으로 고정돼요. 2026년 최저시급은 10,320원이에요.</p>''',
+ '''function go(){const r=BT.juhyu({hourly:V('hw'),weeklyHours:V('wh')});const o=document.getElementById('out');o.hidden=false;
+if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>주 15시간 미만은 주휴수당이 없어요.</td><td></td></tr>';return}
+document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>주휴 인정 시간</td><td>${r.hours.toFixed(1)}시간</td></tr><tr><td>월 환산 주휴수당</td><td>${W(r.monthly)}</td></tr><tr><td>주휴 포함 월 예상 급여</td><td>${W(V('hw')*V('wh')*365/7/12+r.monthly)}</td></tr>`}''')
+
+page("severance/", "퇴직금 계산기 2026 - 평균임금으로 바로 계산 | 바로툴",
+ "입사일, 퇴사일, 최근 3개월 급여로 퇴직금을 계산합니다. 상여금·연차수당 반영, 무료.",
+ '''<h1>퇴직금 계산기</h1><p class="sub">1년 이상, 주 15시간 이상 일했다면 퇴직금을 받을 수 있어요.</p>
+<div class="card"><div class="row"><div><label>입사일</label><input type="date" id="s" value="2024-01-02"></div><div><label>퇴사일 (마지막 근무 다음 날)</label><input type="date" id="e" value="2026-12-31"></div></div>
+<label>최근 3개월 급여 합계 (세전, 원)</label><input id="p3" inputmode="numeric" value="9000000">
+<div class="row"><div><label>연간 상여금 (원)</label><input id="bo" inputmode="numeric" value="0"></div><div><label>연차수당 (원)</label><input id="lv" inputmode="numeric" value="0"></div></div>
+<button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>예상 퇴직금 (세전)</div><div class="big" id="r1"></div><table id="tb"></table>
+<p class="note">퇴직소득세는 반영하지 않았어요. 실제 지급액은 회사 규정과 세금에 따라 달라요.</p></div>
+<h2>계산 방법</h2><p>1일 평균임금 = (최근 3개월 급여 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 최근 3개월 일수. 퇴직금 = 1일 평균임금 × 30 × (재직일수 ÷ 365).</p>''',
+ '''function go(){const r=BT.severance({start:document.getElementById('s').value,end:document.getElementById('e').value,last3Pay:V('p3'),annualBonus:V('bo'),annualLeavePay:V('lv')});
+document.getElementById('out').hidden=false;if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>재직기간이 1년 미만이에요.</td><td></td></tr>';return}
+document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>재직일수</td><td>${r.days.toLocaleString()}일</td></tr><tr><td>1일 평균임금</td><td>${W(r.avgDaily)}</td></tr>`}''')
+
+pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/"])
+pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
+pathlib.Path("CNAME").write_text("barotool.kr\n")
