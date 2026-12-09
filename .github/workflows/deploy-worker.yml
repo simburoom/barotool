@@ -49,6 +49,14 @@ jobs:
             require("fs").writeFileSync("/tmp/s.json",JSON.stringify(o));console.log("secrets:",Object.keys(o).join(","));'
           npx wrangler secret bulk /tmp/s.json
           rm -f /tmp/s.json
+      - name: Smoke test
+        if: steps.deploy.outputs.url != ''
+        run: |
+          sleep 20
+          for q in "여의도 불꽃축제" "LA 한인타운" "키이우" "파리"; do
+            echo "=== $q"
+            curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
+          done
       - name: Save API URL for the site
         if: steps.deploy.outputs.url != ''
         working-directory: .
