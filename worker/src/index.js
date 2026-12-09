@@ -65,7 +65,7 @@ const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(dat
 
 async function getJSON(url, opt = {}, ms = 5000) {
   const r = await fetch(url, { ...opt, headers: { "user-agent": UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(ms) });
-  if (!r.ok) throw new Error(`${r.status} ${url.split("?")[0]}`);
+  if (!r.ok) throw new Error(`${r.status} ${url.split("?")[0]} ${(await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)}`);
   return r.json();
 }
 async function getText(url, opt = {}, ms = 5000) {
