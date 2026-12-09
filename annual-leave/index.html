@@ -8,7 +8,7 @@
 <div class="card"><div class="row"><div><label>입사일</label><input type="date" id="s" value="2023-03-02"></div><div><label>기준일</label><input type="date" id="e"></div></div><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div>올해 발생 연차</div><div class="big" id="r1"></div><table id="tb"></table></div>
 <h2>계산 방법</h2><p>1년 미만은 1개월 개근마다 1일(최대 11일). 1년 이상 80% 이상 출근 시 15일, 3년차부터 2년마다 1일씩 늘어 최대 25일이에요.</p></main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('e').valueAsDate=new Date();
 function go(){const s=new Date(document.getElementById('s').value),e=new Date(document.getElementById('e').value);let m=(e.getFullYear()-s.getFullYear())*12+e.getMonth()-s.getMonth();if(e.getDate()<s.getDate())m--;const y=Math.floor(m/12);let d,info;
 if(y<1){d=Math.min(Math.max(m,0),11);info='1년 미만 월 단위 연차'}else{d=Math.min(15+Math.floor((y-1)/2),25);info='근속 '+y+'년차 이상 연차'}

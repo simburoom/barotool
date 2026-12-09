@@ -9,7 +9,7 @@
 <div class="row"><div><label>금액 (원)</label><input id="a" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="40"></div></div><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div><table id="tb"></table></div>
 <h2>계산 방법</h2><p>월 소정근로시간 = (1주 근무시간 + 주휴시간) × 365 ÷ 7 ÷ 12. 주 40시간이면 (40+8)×4.345 ≒ 209시간이에요.</p></main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const w=V('wh');const jh=w>=15?Math.min(w,40)/40*8:0;const mh=Math.round((w+jh)*365/7/12*10)/10;const mhr=w>=40?209:mh;const a=V('a');const isH=document.getElementById('md').value==='h';
 const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);
 document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(!isH&&r<BT.R.minWage?'<tr><td>⚠️ 2026년 최저시급(10,320원) 미달</td><td></td></tr>':'');document.getElementById('out').hidden=false}</script>

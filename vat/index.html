@@ -9,7 +9,7 @@
 <label>금액 (원)</label><input id="a" inputmode="numeric" value="110000"><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><table id="tb"></table></div>
 <h2>계산 방법</h2><p>공급가액 = 합계금액 ÷ 1.1 (원 단위 내림 후 나머지를 부가세로), 부가세 = 공급가액 × 10%.</p></main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const a=V('a');let s,v;if(document.getElementById('md').value==='t'){s=Math.floor(a/1.1);v=a-s}else{s=a;v=Math.floor(a*0.1)}
 document.getElementById('tb').innerHTML=`<tr><td>공급가액</td><td>${W(s)}</td></tr><tr><td>부가세</td><td>${W(v)}</td></tr><tr><td>합계</td><td>${W(s+v)}</td></tr>`;document.getElementById('out').hidden=false}</script>
 </body></html>

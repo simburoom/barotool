@@ -8,7 +8,7 @@
 <div class="card"><div class="row"><div><label>시급 (원)</label><input id="hw" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="20"></div></div>
 <button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>1주 주휴수당</div><div class="big" id="r1"></div><table id="tb"></table></div>
 <h2>계산 방법</h2><p>주휴수당 = (1주 근무시간 ÷ 40) × 8 × 시급. 주 40시간 이상이면 8시간분으로 고정돼요. 2026년 최저시급은 10,320원이에요.</p></main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const r=BT.juhyu({hourly:V('hw'),weeklyHours:V('wh')});const o=document.getElementById('out');o.hidden=false;
 if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>주 15시간 미만은 주휴수당이 없어요.</td><td></td></tr>';return}
 document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>주휴 인정 시간</td><td>${r.hours.toFixed(1)}시간</td></tr><tr><td>월 환산 주휴수당</td><td>${W(r.monthly)}</td></tr><tr><td>주휴 포함 월 예상 급여</td><td>${W(V('hw')*V('wh')*365/7/12+r.monthly)}</td></tr>`}</script>

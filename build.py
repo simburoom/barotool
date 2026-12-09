@@ -9,7 +9,7 @@ def page(path,title,desc,body,script=""):
 <link rel="stylesheet" href="/assets/style.css"></head><body>
 <header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
 <main>{body}</main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br>© 바로툴 · 문의 simburoomgo@gmail.com</footer>
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');{script}</script>
 </body></html>'''
     p=pathlib.Path(path or ".")/"index.html"; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(html,encoding="utf-8")
@@ -96,7 +96,25 @@ page("hourly/", "시급 월급 변환 계산기 2026 - 주휴 포함 월 환산 
  '''function go(){const w=V('wh');const jh=w>=15?Math.min(w,40)/40*8:0;const mh=Math.round((w+jh)*365/7/12*10)/10;const mhr=w>=40?209:mh;const a=V('a');const isH=document.getElementById('md').value==='h';
 const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);
 document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(!isH&&r<BT.R.minWage?'<tr><td>⚠️ 2026년 최저시급(10,320원) 미달</td><td></td></tr>':'');document.getElementById('out').hidden=false}''')
+
+page("about/", "바로툴 소개 | 바로툴", "바로툴은 회원가입 없이 바로 쓰는 무료 생활·업무 계산기 사이트입니다.",
+ '''<h1>바로툴 소개</h1><div class="card"><p>바로툴은 월급, 알바비, 퇴직금, 연차, 세금처럼 자주 헷갈리는 숫자를 회원가입 없이 바로 계산할 수 있게 만든 무료 계산기 사이트예요.</p>
+<p>모든 계산은 여러분의 브라우저 안에서만 이뤄지고, 입력한 금액은 서버로 전송되거나 저장되지 않아요.</p>
+<p>요율과 기준은 매년 바뀌는 법령과 정부 고시를 확인해 갱신해요. 현재 기준은 2026년이에요. 계산 결과는 참고용이며, 틀린 부분이나 필요한 계산기가 있으면 <a href="/contact/">문의</a>로 알려 주세요.</p></div>''')
+
+page("contact/", "문의하기 | 바로툴", "바로툴 계산기 오류 제보, 새 계산기 제안, 제휴 문의.",
+ '''<h1>문의하기</h1><div class="card"><p>계산 오류 제보, 새 계산기 제안, 제휴 문의는 아래 이메일로 보내 주세요. 보통 1~2일 안에 답장드려요.</p>
+<p class="big" style="font-size:22px">simburoomgo@gmail.com</p><p class="note">오류 제보 시 사용한 계산기 주소와 입력값을 함께 보내 주시면 빨리 고칠 수 있어요.</p></div>''')
+
+page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보처리방침",
+ '''<h1>개인정보처리방침</h1><div class="card">
+<p>바로툴(이하 "사이트")은 이용자의 개인정보를 중요하게 여기며 「개인정보 보호법」을 지킵니다.</p>
+<h2>1. 수집하는 개인정보</h2><p>사이트는 회원가입이 없으며 이름, 연락처 등 개인정보를 직접 수집하지 않습니다. 계산기에 입력한 값은 이용자의 브라우저 안에서만 처리되고 서버로 전송·저장되지 않습니다. 이메일로 문의하는 경우 답변을 위해 이메일 주소와 문의 내용을 받으며, 답변 후 1년이 지나면 삭제합니다.</p>
+<h2>2. 쿠키와 광고</h2><p>사이트는 광고 게재를 위해 Google 애드센스를 사용할 수 있습니다. Google 등 제3자 광고 사업자는 쿠키를 사용해 이용자가 이 사이트나 다른 사이트를 방문한 기록을 바탕으로 광고를 보여줄 수 있습니다. 이용자는 <a href="https://adssettings.google.com" rel="nofollow">Google 광고 설정</a>에서 맞춤 광고를 끌 수 있고, 브라우저 설정에서 쿠키 저장을 거부할 수 있습니다. 자세한 내용은 <a href="https://policies.google.com/technologies/ads" rel="nofollow">Google 광고 정책</a>을 참고하세요.</p>
+<h2>3. 방문 통계</h2><p>사이트 개선을 위해 방문 수, 페이지 조회 같은 익명 통계를 수집할 수 있으며, 개인을 식별하지 않습니다.</p>
+<h2>4. 개인정보 보호책임자</h2><p>바로툴 운영자 · simburoomgo@gmail.com</p>
+<h2>5. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 9일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("CNAME").write_text("barotool.kr\n")
