@@ -101,6 +101,17 @@ async function gnewsOnce(query, hl) {
   });
 }
 
+// 자유 라이선스 대표 사진만(위키백과 pilicense=free). 지금 찍은 사진이 아니라 자료 사진으로 표시한다.
+async function srcPhoto(p) {
+  for (const [lang, title] of [["ko", p.place_ko], ["en", p.place_en]]) {
+    if (!title) continue;
+    const d = await getJSON(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=pageimages&pilicense=free&piprop=thumbnail&pithumbsize=640&redirects=1&format=json&titles=${encodeURIComponent(title)}`, {}, 4000).catch(() => null);
+    const pg = d && Object.values(d.query?.pages || {})[0];
+    if (pg?.thumbnail?.source) return { url: pg.thumbnail.source, page: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title.replace(/ /g, "_"))}`, credit: "위키백과" };
+  }
+  return null;
+}
+
 async function srcBluesky(env, q) {
   if (!env.BSKY_HANDLE || !env.BSKY_APP_PASSWORD) return [];
   const s = await getJSON("https://bsky.social/xrpc/com.atproto.server.createSession", { method: "POST",
@@ -115,7 +126,7 @@ async function srcYoutubeLive(env, q) {
   if (!env.YOUTUBE_KEY) return [];
   const d = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&maxResults=5&q=${encodeURIComponent(q)}&key=${env.YOUTUBE_KEY}`);
   return (d.items || []).map(v => ({ src: "유튜브 라이브", title: strip(v.snippet.title), url: `https://www.youtube.com/watch?v=${v.id.videoId}`,
-    site: v.snippet.channelTitle, time: new Date().toISOString(), live: true }));
+    site: v.snippet.channelTitle, time: new Date().toISOString(), live: true, thumb: `https://i.ytimg.com/vi/${v.id.videoId}/mqdefault.jpg` }));
 }
 
 async function srcSeoul(env, area) {
@@ -164,6 +175,7 @@ async function build(q, env) {
   const koQ = p.place_ko || q;
   const jobs = {
     weather: srcWeather(p),
+    photo: srcPhoto(p),
     gnews_ko: srcGoogleNews(koQ, "ko"),
     gnews_local: p.news_hl && p.news_hl !== "ko" && p.local_query ? srcGoogleNews(p.local_query, p.news_hl) : Promise.resolve([]),
     bsky: srcBluesky(env, p.news_hl === "ko" ? koQ : (p.local_query || p.place_en)),
@@ -200,7 +212,7 @@ async function build(q, env) {
 
   const now = Date.now(), H48 = 48 * 3600e3;
   const seen = new Set();
-  let items = keys.filter(k => k !== "weather").flatMap(k => got[k] || [])
+  let items = keys.filter(k => k !== "weather" && k !== "photo").flatMap(k => got[k] || [])
     .filter(x => x && (x.title || x.text) && x.time && now - new Date(x.time) < H48 && now - new Date(x.time) > -3600e3)
     .filter(x => { const k = (x.title || x.text).slice(0, 40); if (seen.has(k)) return false; seen.add(k); return true; });
   items.sort((a, b) => (b.official ? 1 : 0) - (a.official ? 1 : 0) || new Date(b.time) - new Date(a.time));
@@ -222,9 +234,9 @@ async function build(q, env) {
   });
   return {
     query: q, place: { ko: p.place_ko, en: p.place_en, found: p.found, timezone: p.timezone },
-    as_of: new Date().toISOString(), summary: sum.parsed_output, weather: w || null,
+    as_of: new Date().toISOString(), summary: sum.parsed_output, weather: w || null, photo: got.photo || null,
     items: items.map((x, i) => ({ i, rel: !sum.parsed_output?.relevant || sum.parsed_output.relevant.includes(i), src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
-      time: x.time, date_only: !!x.date_only, age: x.age, rides: x.rides })),
+      time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, rides: x.rides })),
     sources_failed: errors,
   };
 }
