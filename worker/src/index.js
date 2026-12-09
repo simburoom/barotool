@@ -122,6 +122,15 @@ async function srcBluesky(env, q) {
     url: `https://bsky.app/profile/${x.author.handle}/post/${x.uri.split("/").pop()}` }));
 }
 
+// 스레드 공식 키워드 검색(최신순, 최근 24시간). 심사 승인 전에는 본인 글만 검색된다.
+async function srcThreads(env, q) {
+  if (!env.THREADS_TOKEN) return [];
+  const since = Math.floor(Date.now() / 1000) - 86400;
+  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username&access_token=${env.THREADS_TOKEN}`, {}, 6000);
+  return (d.data || []).filter(x => x.text).map(x => ({ src: "스레드", text: cut(strip(x.text), 240), url: x.permalink,
+    site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString() }));
+}
+
 async function srcYoutubeLive(env, q) {
   if (!env.YOUTUBE_KEY) return [];
   const d = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&maxResults=5&q=${encodeURIComponent(q)}&key=${env.YOUTUBE_KEY}`);
@@ -179,6 +188,8 @@ async function build(q, env) {
     gnews_ko: srcGoogleNews(koQ, "ko"),
     gnews_local: p.news_hl && p.news_hl !== "ko" && p.local_query ? srcGoogleNews(p.local_query, p.news_hl) : Promise.resolve([]),
     bsky: srcBluesky(env, p.news_hl === "ko" ? koQ : (p.local_query || p.place_en)),
+    threads: srcThreads(env, p.news_hl === "ko" ? koQ : (p.local_query || koQ)),
+    threads_ko: p.news_hl !== "ko" ? srcThreads(env, koQ) : Promise.resolve([]),
     yt: srcYoutubeLive(env, koQ),
     seoul: srcSeoul(env, p.seoul_area),
     park: srcPark(p.park),
