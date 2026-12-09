@@ -54,6 +54,7 @@ jobs:
         if: steps.deploy.outputs.url != ''
         run: |
           sleep 20
+          echo "oauth start: $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" "${{ steps.deploy.outputs.url }}/oauth/threads/start" | sed -E "s/client_id=[0-9]+/client_id=***/; s/state=[^&]+/state=***/")"
           for q in "잠실"; do
             echo "=== $q"
             curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
