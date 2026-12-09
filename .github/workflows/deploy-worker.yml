@@ -48,6 +48,14 @@ jobs:
             require("fs").writeFileSync("/tmp/s.json",JSON.stringify(o));console.log("secrets:",Object.keys(o).join(","));'
           npx wrangler secret bulk /tmp/s.json
           rm -f /tmp/s.json
+      - name: Threads token check
+        env:
+          T: ${{ secrets.THREADS_TOKEN }}
+        run: |
+          test -n "$T" || exit 0
+          echo "me:"; curl -sS "https://graph.threads.com/v1.0/me?fields=id,username&access_token=$T" | jq -c '{username, error}'
+          echo "debug:"; curl -sS "https://graph.threads.com/v1.0/debug_token?input_token=$T&access_token=$T" | jq -c '{type: .data.type, valid: .data.is_valid, scopes: .data.scopes, expires: .data.expires_at, error}'
+          echo "search:"; curl -sS -G "https://graph.threads.com/v1.0/keyword_search" --data-urlencode "q=서울" -d "search_type=RECENT" -d "fields=id,timestamp" -d "access_token=$T" | jq -c '{count: (.data|length?), error}'
       - name: Smoke test
         if: steps.deploy.outputs.url != ''
         run: |
