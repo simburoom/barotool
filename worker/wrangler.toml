@@ -12,3 +12,7 @@ binding = "KV"
 
 [triggers]
 crons = ["0 18 * * 1"]
+
+[assets]
+directory = "./public"
+run_worker_first = ["/api/*", "/oauth/*"]

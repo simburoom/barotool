@@ -2,7 +2,7 @@ name: deploy-now-api
 on:
   push:
     branches: [main, claude/project-thread-ukdela]
-    paths: ["worker/**", ".github/workflows/deploy-worker.yml"]
+    paths: ["worker/**", "now/**", "assets/**", ".github/workflows/deploy-worker.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,6 +26,12 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN 시크릿이 없습니다"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID 시크릿이 없습니다"; exit 1; }
       - run: npm ci
+      - name: Copy site pages for the test address
+        run: |
+          rm -rf public && mkdir -p public
+          cp -r ../now ../assets ../privacy public/
+          printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > public/_headers
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/now/">' > public/index.html
       - name: Deploy
         id: deploy
         run: |

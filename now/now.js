@@ -61,7 +61,7 @@ function aiCard(a){
   const w=a.weather;
   const lives=it.filter(x=>x.thumb&&x.rel!==false).slice(0,4).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block"><b style="color:#c53030">● LIVE</b> ${E(x.title).slice(0,40)}</a>`).join('');
   const ph=a.photo?`<a href="${E(a.photo.page)}" target="_blank" rel="noopener"><img src="${E(a.photo.url)}" alt="${E(a.place&&a.place.ko||'')}" loading="lazy" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block"></a><p class="note" style="margin:4px 0 10px">자료 사진(지금 모습 아님) · 출처 ${E(a.photo.credit)}</p>`:'';
-  const src=it.filter(x=>x.rel!==false).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  const src=it.filter(x=>x.rel!==false).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   return `<div class="card" id="ai">${ph}<h2>${E(a.place&&a.place.ko||a.query)} 지금 상황 <span class="badge w ${LV[s.level]||''}">${E(s.level||'')}</span></h2>
   <p class="s" style="font-size:18px;font-weight:700;margin:6px 0">${E(s.headline||'')}</p><ul style="padding-left:18px;margin:6px 0">${pts}</ul>
   ${w?`<p class="note">현지 ${E(w.local_time)} · ${w.temp!=null?Math.round(w.temp)+'°':''} ${E(SKYK(w.code))}${w.mm?` · 1시간 ${w.mm}mm`:''}</p>`:''}
