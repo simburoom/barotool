@@ -7,7 +7,7 @@
 <main><h1>연차 계산기</h1><p class="sub">근로기준법 제60조 기준(입사일 기준)으로 계산해요. 5인 이상 사업장에 적용돼요.</p>
 <div class="card"><div class="row"><div><label>입사일</label><input type="date" id="s" value="2023-03-02"></div><div><label>기준일</label><input type="date" id="e"></div></div><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div>올해 발생 연차</div><div class="big" id="r1"></div><table id="tb"></table></div>
-<h2>계산 방법</h2><p>1년 미만은 1개월 개근마다 1일(최대 11일). 1년 이상 80% 이상 출근 시 15일, 3년차부터 2년마다 1일씩 늘어 최대 25일이에요.</p></main>
+<h2>계산 방법</h2><p>1년 미만은 1개월 개근마다 1일(최대 11일). 1년 이상 80% 이상 출근 시 15일, 3년차부터 2년마다 1일씩 늘어 최대 25일이에요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 입사 첫해에도 연차가 있나요?</b><p>1년 미만 근로자는 1개월 개근할 때마다 1일씩, 최대 11일이 생겨요.</p></div><div class="card"><b>Q. 연차를 다 못 쓰면요?</b><p>회사가 사용 촉진 절차를 거치지 않았다면 남은 연차는 연차수당으로 받을 수 있어요.</p></div><div class="card"><b>Q. 5인 미만 사업장도 연차가 있나요?</b><p>상시 근로자 5인 미만 사업장에는 연차휴가 규정이 적용되지 않아요.</p></div><div class="card"><b>Q. 회계연도 기준으로 주는 회사는요?</b><p>회사가 1월 1일 기준으로 일괄 부여하기도 해요. 이 경우 퇴사할 때 입사일 기준보다 적게 받았다면 차이를 정산해야 해요.</p></div></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('e').valueAsDate=new Date();
 function go(){const s=new Date(document.getElementById('s').value),e=new Date(document.getElementById('e').value);let m=(e.getFullYear()-s.getFullYear())*12+e.getMonth()-s.getMonth();if(e.getDate()<s.getDate())m--;const y=Math.floor(m/12);let d,info;

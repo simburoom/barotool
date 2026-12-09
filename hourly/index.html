@@ -8,7 +8,7 @@
 <div class="card"><label>변환 방향</label><select id="md"><option value="h">시급 → 월급</option><option value="m">월급 → 시급</option></select>
 <div class="row"><div><label>금액 (원)</label><input id="a" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="40"></div></div><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div><table id="tb"></table></div>
-<h2>계산 방법</h2><p>월 소정근로시간 = (1주 근무시간 + 주휴시간) × 365 ÷ 7 ÷ 12. 주 40시간이면 (40+8)×4.345 ≒ 209시간이에요.</p></main>
+<h2>계산 방법</h2><p>월 소정근로시간 = (1주 근무시간 + 주휴시간) × 365 ÷ 7 ÷ 12. 주 40시간이면 (40+8)×4.345 ≒ 209시간이에요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 왜 월 209시간인가요?</b><p>주 40시간 근무에 주휴 8시간을 더한 48시간에 한 달 평균 주 수(365÷7÷12≒4.345)를 곱하면 약 209시간이에요.</p></div><div class="card"><b>Q. 2026년 최저 월급은 얼마인가요?</b><p>최저시급 10,320원 × 209시간 = 2,156,880원이에요.</p></div><div class="card"><b>Q. 주 20시간이면 월 몇 시간인가요?</b><p>주휴 4시간을 더한 24시간 × 4.345 ≒ 104.3시간이에요.</p></div></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const w=V('wh');const jh=w>=15?Math.min(w,40)/40*8:0;const mh=Math.round((w+jh)*365/7/12*10)/10;const mhr=w>=40?209:mh;const a=V('a');const isH=document.getElementById('md').value==='h';
 const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);

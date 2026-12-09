@@ -8,7 +8,7 @@
 <div class="card"><label>변환 방향</label><select id="md"><option value="a">보증금 → 월세</option><option value="b">월세 → 보증금</option></select><label id="la">월세로 돌릴 보증금 (원)</label><input id="a" inputmode="numeric" value="50000000">
 <label>전환율 (연 %)</label><input id="r" inputmode="decimal" value="4.5"><p class="note">주택임대차보호법상 전환율 상한은 "한국은행 기준금리 + 2%"예요. 계약 시점의 기준금리를 확인해 넣어 주세요.</p><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div></div>
-<h2>계산 방법</h2><p>월세 = 전환할 보증금 × 전환율 ÷ 12. 보증금 = 월세 × 12 ÷ 전환율.</p></main>
+<h2>계산 방법</h2><p>월세 = 전환할 보증금 × 전환율 ÷ 12. 보증금 = 월세 × 12 ÷ 전환율.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 전환율은 얼마로 넣어야 하나요?</b><p>주택임대차보호법상 상한은 한국은행 기준금리에 2%를 더한 값이에요. 실제 시장 전환율은 지역마다 달라서 한국부동산원 전월세전환율 통계를 참고하면 좋아요.</p></div><div class="card"><b>Q. 집주인이 상한보다 높게 요구하면요?</b><p>계약 기간 중 보증금을 월세로 바꿀 때는 법정 상한을 넘는 부분이 무효예요. 새 계약은 당사자 합의에 따라요.</p></div></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
 function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false}</script>
