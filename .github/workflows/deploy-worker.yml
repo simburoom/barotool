@@ -51,7 +51,7 @@ jobs:
         if: steps.deploy.outputs.url != ''
         run: |
           sleep 20
-          for q in "여의도 불꽃축제" "LA 한인타운" "키이우" "파리"; do
+          for q in "여의도 한강공원" "강남역" "홍대" "성수동"; do
             echo "=== $q"
             curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
           done
