@@ -30,6 +30,7 @@ const PlaceSchema = z.object({
   park: z.string(),
   ukraine_region: z.string(),
   subway_station: z.string(),
+  bus_stop: z.string(),
   ride_query: z.string(),
   abroad: z.boolean(),
   intent: z.enum(["지금 가는 중이거나 곧 갈 예정", "여행 준비", "현지 체류 중", "안부·뉴스 확인", "기타"]),
@@ -46,6 +47,7 @@ const PARSE_SYSTEM = `너는 '지금 현장' 검색의 장소 해석기다. 사�
 - seoul_area: 다음 목록 중 해당하는 서울 장소명 하나, 없으면 빈 문자열: ${SEOUL_AREAS.join(", ")}
 - park: 다음 키 중 해당하면 하나(everland, lotteworld, usj, tdl, tds), 놀이기구 이름(예: 티익스프레스→everland)도 포함, 없으면 빈 문자열.
 - subway_station: 검색어가 서울·수도권 지하철역이거나 역 바로 앞 장소면 역 이름('역' 글자 제외, 예: 강남, 홍대입구, 서울), 아니면 빈 문자열.
+- bus_stop: 검색어가 서울 시내 버스정류장을 가리키거나 버스(몇 번 버스, 버스 언제 와 등)를 묻는 경우 그 정류장 이름(예: '강남역 버스'→강남역, '광화문 정류장'→광화문), 아니면 빈 문자열.
 - ride_query: 검색어가 특정 놀이기구면 그 영어 이름(예: 티익스프레스→T Express), 아니면 빈 문자열.
 - abroad: 한국 밖이면 true.
 - intent: 한국에 사는 사람이 이 검색어를 왜 지금 검색했을지 가장 그럴듯한 이유. 해외 도시·관광지는 보통 '여행 준비'(곧 떠나거나 여행 중 일정 확인), 국내 놀이공원·번화가·역은 '지금 가는 중이거나 곧 갈 예정', 분쟁·재난 지역은 '안부·뉴스 확인'.
@@ -229,6 +231,30 @@ async function srcSubway(env, station) {
   return { station, arrivals: arr.slice(0, 10) };
 }
 
+// 서울 버스 정류장 도착 정보(공공데이터포털 정류소정보조회). 이름으로 정류장을 찾아 최대 2곳의 도착 예정 버스를 준다.
+async function busCall(env, op, params) {
+  const d = await getJSON(`http://ws.bus.go.kr/api/rest/stationinfo/${op}?serviceKey=${encodeURIComponent(env.BUS_KEY)}&resultType=json&${params}`, {}, 6000);
+  const hc = String(d?.msgHeader?.headerCd ?? "");
+  if (hc !== "0" && hc !== "4") throw new Error(`bus ${op} ${hc} ${d?.msgHeader?.headerMsg || JSON.stringify(d).slice(0, 120)}`.slice(0, 200));
+  return d?.msgBody?.itemList || [];
+}
+async function srcBus(env, stop) {
+  if (!env.BUS_KEY || !stop) return null;
+  const name = stop.replace(/\s*(버스)?\s*정류(장|소)$/, "").trim();
+  const found = (await busCall(env, "getStationByName", "stSrch=" + encodeURIComponent(name))).filter(x => x.arsId && x.arsId !== "0");
+  if (!found.length) return null;
+  found.sort((a, b) => (a.stNm === name ? 0 : 1) - (b.stNm === name ? 0 : 1) || a.stNm.length - b.stNm.length);
+  const stops = await Promise.all(found.slice(0, 2).map(async st => {
+    const list = await busCall(env, "getStationByUid", "arsId=" + st.arsId).catch(() => []);
+    const clean = m => (m || "").replace(/\[.*?\]/g, "").trim();
+    const arr = list.map(x => ({ route: x.rtNm, toward: x.adirection || "", next: x.nxtStn || "", msg: clean(x.arrmsg1), msg2: clean(x.arrmsg2) }))
+      .filter(x => x.route && x.msg && !/운행종료|출발대기/.test(x.msg));
+    return { name: st.stNm, id: st.arsId, next: arr[0]?.next || "", arrivals: arr.slice(0, 8) };
+  }));
+  const ok = stops.filter(x => x.arrivals.length);
+  return ok.length ? { stops: ok } : null;
+}
+
 async function srcPark(key, rideQuery) {
   if (!PARKS[key]) return [];
   const groups = await getJSON("https://queue-times.com/parks.json");
@@ -318,11 +344,11 @@ async function build(q, env, quick) {
   const place = { ko: p.place_ko, en: p.place_en, found: p.found, timezone: p.timezone, intent: p.intent, focus: p.focus };
 
   const photoJob = srcPhoto(p).catch(() => null);
-  const fastJobs = { weather: srcWeather(p), subway: srcSubway(env, p.subway_station), seoul: srcSeoul(env, p.seoul_area), park: srcPark(p.park, p.ride_query) };
+  const fastJobs = { weather: srcWeather(p), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: srcSeoul(env, p.seoul_area), park: srcPark(p.park, p.ride_query) };
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
-    return { query: q, quick: true, place, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null,
+    return { query: q, quick: true, place, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null,
       crowd: crowd ? { level: crowd.crowd, title: crowd.title, text: crowd.text, time: crowd.time } : null,
       park: park ? { title: park.title, avg: park.avg, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
@@ -381,6 +407,7 @@ async function build(q, env, quick) {
     w ? `옷차림 기준: 지금 체감에는 '${w.wear}', 앞으로 12시간 최저 ${w.low12h}°C에는 '${w.wear_low}'` : "",
     w ? `비 판단: ${w.rain_text || (w.rain_soon ? w.rain_soon : "앞으로 3시간 비 소식 없음, 우산 필요 없음")}` : "",
     w?.tomorrow ? `내일 낮: ${w.tomorrow.min}~${w.tomorrow.max}°C, 하늘 ${w.tomorrow.code}, 낮 강수 합계 ${w.tomorrow.mm}mm, 옷차림 '${w.tomorrow.wear}'` : "",
+    got.bus?.stops?.length ? "버스 정류장 실시간 도착(방금 조회): " + got.bus.stops.map(st => `${st.name}(${st.next} 방면) ` + st.arrivals.slice(0, 5).map(x => `${x.route}번 ${x.msg}`).join(", ")).join(" / ") : "",
     got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
@@ -394,7 +421,7 @@ async function build(q, env, quick) {
   const so = sum.parsed_output;
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
-    query: q, place, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null,
+    query: q, place, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null,
     crowd: (got.seoul || [])[0] ? { level: got.seoul[0].crowd, text: got.seoul[0].text } : null, park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: items.map((x, i) => ({ i, rel: !so?.relevant || so.relevant.includes(i), src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
       time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, rides: x.rides })),
@@ -408,6 +435,7 @@ async function healthCheck(env) {
     weather: () => srcWeather(seoul).then(w => w && typeof w.temp === "number"),
     news: () => srcGoogleNews("서울", "ko").then(a => a.length > 0),
     seoul_crowd: () => (env.SEOUL_KEY ? srcSeoul(env, "강남역").then(a => a.length > 0) : "키 없음"),
+    bus: () => (env.BUS_KEY ? busCall(env, "getStationByName", "stSrch=" + encodeURIComponent("서울역")).then(a => a.length > 0) : "키 없음"),
     subway: () => (env.SEOUL_SUBWAY_KEY ? srcSubway(env, "서울").then(a => !!a) : "키 없음"),
     wait_times: () => getJSON("https://queue-times.com/parks.json", {}, 6000).then(a => a.length > 0),
     threads: async () => { const t = await threadsToken(env); return t ? getJSON(`https://graph.threads.com/v1.0/me?fields=id&access_token=${t}`, {}, 6000).then(d => !!d.id) : "키 없음"; },

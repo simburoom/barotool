@@ -63,6 +63,8 @@ function factCards(a){
   if(pk&&pk.rides&&pk.rides.length)h+=`<div class="card"><h2>지금 대기시간</h2><table>${pk.rides.slice(0,8).map(r=>`<tr><td>${E(r.name)}</td><td><span class="w ${wcls(r.wait)}">${r.wait}분</span></td></tr>`).join('')}</table><p class="note">평균 대기 ${pk.avg}분</p></div>`;
   const sb=a.subway;
   if(sb&&sb.arrivals&&sb.arrivals.length)h+=`<div class="card"><h2>${E(sb.station)}역 지금 도착 열차</h2><table>${sb.arrivals.map(x=>`<tr><td><b>${E(x.line)}</b> ${E(x.dest)} <span class="note">${E(x.toward)}</span></td><td><span class="w g">${E(x.msg)}</span></td></tr>`).join('')}</table><p class="note">서울시 지하철 실시간 도착정보 · 1~2분 차이 날 수 있어요</p></div>`;
+  const bs=a.bus;
+  if(bs&&bs.stops)bs.stops.forEach(st=>{h+=`<div class="card"><h2>${E(st.name)} 정류장 지금 오는 버스</h2>${st.next?`<p class="note" style="margin-top:0">${E(st.next)} 방면 · 정류장 번호 ${E(st.id)}</p>`:''}<table>${st.arrivals.map(x=>`<tr><td><b>${E(x.route)}</b> <span class="note">${E(x.toward)}행</span></td><td><span class="w g">${E(x.msg)}</span>${x.msg2&&!/운행종료|출발대기/.test(x.msg2)?` <span class="note">다음 ${E(x.msg2)}</span>`:''}</td></tr>`).join('')}</table><p class="note">서울시 버스 도착정보 · 1~2분 차이 날 수 있어요</p></div>`});
   return h;
 }
 function photoHtml(ph,alt){return ph?`<a href="${E(ph.page)}" target="_blank" rel="noopener"><img src="${E(ph.url)}" alt="${E(alt||'')}" loading="lazy" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block"></a><p class="note" style="margin:4px 0 10px">자료 사진 · ${E(ph.credit)}</p>`:''}
