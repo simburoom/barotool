@@ -96,7 +96,10 @@ function aiCard(st){
   h+=factCards(q||a||{});
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
-  const src=it.filter(x=>x.rel!==false&&!x.thumb).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  // 사진·영상이 달린 스레드 글은 스레드 공식 임베드로 원문 그대로 보여 준다(복제하지 않음).
+  const emb=it.filter(x=>x.rel!==false&&x.src==='스레드'&&x.media&&/^https:\/\/www\.threads\.(com|net)\//.test(x.url)).slice(0,3);
+  if(emb.length)h+=`<div class="card"><h2>현장에서 방금 올라온 글</h2>${emb.map(x=>`<p class="note" style="margin:8px 0 4px">${E(x.site)} · ${ago(x.time)}</p><blockquote class="text-post-media" data-text-post-permalink="${E(x.url)}" data-text-post-version="0" style="margin:0 0 10px;max-width:540px"><a class="post" href="${E(x.url)}" target="_blank" rel="noopener">${E(x.text)}</a></blockquote>`).join('')}</div>`;
+  const src=it.filter(x=>x.rel!==false&&!x.thumb&&!emb.includes(x)).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
@@ -115,6 +118,7 @@ function render(q){
   if(!API)for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
   h+=links(clean(q)?q.replace(/\s*(날씨|대기시간|지금|현재|상황)\s*/g,' ').trim()||q:q,hits[0]&&hits[0].tag);
   out.innerHTML=h;
+  if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
 function go(q){$('#q').value=q;history.replaceState(null,'','?q='+encodeURIComponent(q));ai(q);render(q)}
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};

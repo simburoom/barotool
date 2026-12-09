@@ -185,9 +185,9 @@ async function srcThreads(env, q) {
   const token = await threadsToken(env);
   if (!token) return [];
   const since = Math.floor(Date.now() / 1000) - 86400;
-  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username&access_token=${token}`, {}, 6000);
+  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username,media_type&access_token=${token}`, {}, 6000);
   return (d.data || []).filter(x => x.text).map(x => ({ src: "스레드", text: cut(strip(x.text), 240), url: x.permalink,
-    site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString() }));
+    site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString(), media: /IMAGE|VIDEO|CAROUSEL/.test(x.media_type || "") ? x.media_type : "" }));
 }
 
 async function srcYoutubeLive(env, q) {
@@ -424,7 +424,7 @@ async function build(q, env, quick) {
     query: q, place, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null,
     crowd: (got.seoul || [])[0] ? { level: got.seoul[0].crowd, text: got.seoul[0].text } : null, park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: items.map((x, i) => ({ i, rel: !so?.relevant || so.relevant.includes(i), src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
-      time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, rides: x.rides })),
+      time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, media: x.media || undefined, rides: x.rides })),
   };
 }
 
