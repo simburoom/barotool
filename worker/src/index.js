@@ -515,7 +515,7 @@ async function itsCall1(env, path, q, ms = 7000, cap = ITS_DAY_CAP) {
     const r = await getJSON(u, {}, ms).catch(() => getJSON(u, {}, ms)); // 가끔 응답이 멈춰서 한 번 더 시도
     const items = r?.response?.data ?? r?.body?.items ?? r?.response?.body?.items ?? [];
     return Array.isArray(items) ? items : items ? [items] : [];
-  } catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), path, error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }); throw e; }
+  } catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), path, colo: globalThis.__colo || null, error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }); throw e; }
 }
 const itsBox = (lon, lat, d) => `minX=${(lon - d * 1.25).toFixed(5)}&maxX=${(lon + d * 1.25).toFixed(5)}&minY=${(lat - d).toFixed(5)}&maxY=${(lat + d).toFixed(5)}`;
 const itsTime = at => (/^\d{14}$/.test(at) ? new Date(`${at.slice(0, 4)}-${at.slice(4, 6)}-${at.slice(6, 8)}T${at.slice(8, 10)}:${at.slice(10, 12)}:00+09:00`).toISOString() : new Date().toISOString());
@@ -961,7 +961,7 @@ export default {
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
-    env = guardKV(env);
+    env = guardKV(env); globalThis.__colo = req.cf?.colo || null;
     const url = new URL(req.url);
     const host = url.hostname, test = host.endsWith(".workers.dev") || host === "localhost" || host === "127.0.0.1";
     if (host !== GEOGI && !test) return Response.redirect(`https://${GEOGI}${url.pathname}${url.search}`, 301);
@@ -981,7 +981,7 @@ export default {
       return new Response(null, { status: 302, headers: { location: GO[to](gq, env), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
     }
     if (url.pathname === "/api/clicks") { const days = {}; for (let i = 0; i < 31; i++) { const d = new Date(Date.now() + 9 * 3600e3 - i * 86400e3).toISOString().slice(0, 10), v = await env.KV.get("clk:" + d, "json").catch(() => null); if (v) days[d] = v; } return json({ days }, 200, cors); }
-    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
+    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), its_n: +(await env.KV.get("its:" + kstDay()).catch(() => 0)) || 0, sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);
       const post = url.pathname !== "/api/reports";
