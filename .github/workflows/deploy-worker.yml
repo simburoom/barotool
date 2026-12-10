@@ -79,7 +79,7 @@ jobs:
           post(){ curl -sS --max-time 40 -X POST "$U$1" -H 'content-type: application/json' -d "$2" -w "\nHTTP %{http_code}\n" || true; }
           echo "=== reject: phone";    post /api/report '{"q":"마라도","text":"문의는 010-1234-5678 로 주세요"}'
           echo "=== reject: tracking"; post /api/report '{"q":"마라도","text":"지금 유명 배우가 선착장 앞 식당에 앉아 있어요"}'
-          echo "=== accept";           post /api/report '{"q":"마라도","text":"선착장 줄이 짧고 바람이 꽤 불어요"}'
+          sleep 12; echo "=== accept";           post /api/report '{"q":"마라도","text":"선착장 줄이 짧고 바람이 꽤 불어요"}'
           echo "=== list";             curl -sS -G --max-time 40 "$U/api/reports" --data-urlencode "q=마라도" -w "\nHTTP %{http_code}\n" || true
           npx wrangler kv key delete "r:마라도" --binding KV --remote || true
       - name: Save API URL for the site

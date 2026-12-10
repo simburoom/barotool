@@ -36,7 +36,8 @@ def page(path,title,desc,body,script=""):
 page("", "바로툴 - 월급 실수령액·주휴수당·퇴직금 무료 계산기 (2026)",
  "2026년 기준 월급 실수령액, 주휴수당, 퇴직금, 연차, 부가세를 바로 계산하세요. 회원가입 없이 무료.",
  '''<h1>바로 쓰는 무료 계산기</h1><p class="sub">2026년 요율 기준, 회원가입 없이 바로 계산하세요.</p>
-<div class="list"><a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
+<div class="list"><a href="/now/"><b>지금 현장 검색 <span style="font-size:12px;color:#c0392b">NEW</span></b>어디든 검색하면 지금 날씨·인파·줄·교통 상황을 한눈에</a>
+<a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
 <a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
 <a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
 <a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
@@ -164,9 +165,11 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>2. 쿠키와 광고</h2><p>사이트는 광고 게재를 위해 Google 애드센스를 사용할 수 있습니다. Google 등 제3자 광고 사업자는 쿠키를 사용해 이용자가 이 사이트나 다른 사이트를 방문한 기록을 바탕으로 광고를 보여줄 수 있습니다. 이용자는 <a href="https://adssettings.google.com" rel="nofollow">Google 광고 설정</a>에서 맞춤 광고를 끌 수 있고, 브라우저 설정에서 쿠키 저장을 거부할 수 있습니다. 자세한 내용은 <a href="https://policies.google.com/technologies/ads" rel="nofollow">Google 광고 정책</a>을 참고하세요.</p>
 <h2>3. 방문 통계</h2><p>사이트 개선을 위해 방문 수, 페이지 조회 같은 익명 통계를 수집할 수 있으며, 개인을 식별하지 않습니다.</p>
 <h2>4. 개인정보 보호책임자</h2><p>바로툴 운영자 · simburoomgo@gmail.com</p>
-<h2>5. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 9일.</p></div>''')
+<h2 id="delete">5. 지금 현장 검색과 Threads 데이터 · 삭제 요청</h2><p>지금 현장 검색은 Threads 공식 API로 받은 공개 글을 작성자 이름, 작성 시각, 원문 링크와 함께 보여 줍니다. 글은 따로 보관하지 않으며, 호출을 줄이기 위한 임시 보관(최대 15분) 뒤 자동으로 지워집니다. 방문자는 Threads로 로그인하지 않으며, 방문자의 Threads 계정 정보는 수집하지 않습니다. 본인 글이 표시되지 않기를 원하거나 데이터 삭제를 요청하려면 simburoomgo@gmail.com 으로 글 주소를 보내 주세요. 확인 후 7일 안에 처리하고 결과를 알려 드립니다. (Data deletion: email simburoomgo@gmail.com with the post URL; we remove it within 7 days.)</p>
+<h2>6. 방문자 제보</h2><p>지금 현장 검색에서는 로그인 없이 한 줄 제보를 남길 수 있습니다. 제보 글과 작성 시각만 저장하며 12시간 뒤 자동으로 삭제합니다. 도배를 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 제보는 게시 전에 자동 검수(Anthropic의 AI 서비스 이용)를 거치며, 연락처·특정인의 위치·비방·광고는 게시되지 않습니다. 부적절한 글은 글 옆의 신고로 숨길 수 있고, 삭제 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
+<h2>7. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 10일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("ads.txt").write_text("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n")
 pathlib.Path("CNAME").write_text("barotool.kr\n")

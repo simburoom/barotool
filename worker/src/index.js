@@ -384,7 +384,8 @@ async function reportsApi(req, url, env, cors) {
     mod = m.parsed_output;
   } catch (e) { console.log("moderation", e?.message); }
   if (!mod) return json({ error: "지금은 제보를 확인할 수 없어요. 잠시 후 다시 올려 주세요." }, 503, cors);
-  await env.KV.put(rlKey, JSON.stringify({ n: rl.n + 1, last: Date.now() }), { expirationTtl: 86400 });
+  // 거절된 글은 고쳐서 바로 다시 올릴 수 있게 10초만 막는다.
+  await env.KV.put(rlKey, JSON.stringify({ n: rl.n + 1, last: Date.now() - (mod.ok ? 0 : 50000) }), { expirationTtl: 86400 });
   if (!mod.ok) {
     const why = { personal_info: "개인을 알아볼 수 있는 정보는 올릴 수 없어요.", person_tracking: "특정인의 위치나 동선은 올릴 수 없어요.", abuse: "비방이나 확인되지 않은 비난은 올릴 수 없어요.",
       ad_or_spam: "광고나 홍보 글은 올릴 수 없어요.", unrelated: "이 장소의 지금 상황만 적어 주세요.", unsafe: "이 내용은 올릴 수 없어요." }[mod.reason] || "이 내용은 올릴 수 없어요.";
