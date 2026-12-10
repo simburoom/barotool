@@ -46,7 +46,55 @@ const JUDGE = /한산|한적|여유로|붐비|북적|혼잡|사람이? ?(많|적
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 async function usageGet(env) { return JSON.parse((await env.KV.get("use:" + kstDay())) || '{"full":0,"ai":0,"web":0,"in":0,"out":0,"limited":0}'); }
 
-const ALLOWED_ORIGINS = ["https://barotool.kr", "https://www.barotool.kr", "http://localhost:8765"];
+const GEOGI = "jigeumgeogi.kr"; // 새 이름 '지금거기' 주소. 화면 파일은 barotool.kr/now/ 것을 그대로 받아 주소·이름만 바꿔 내보낸다(파일을 한 곳에서만 관리).
+const SRC = "https://barotool.kr";
+const ALLOWED_ORIGINS = ["https://barotool.kr", "https://www.barotool.kr", "https://" + GEOGI, "http://localhost:8765"];
+
+function geogiText(s) {
+  return s
+    .replaceAll(SRC + "/now/", `https://${GEOGI}/`)
+    .replaceAll('"/now/', '"/').replaceAll("'/now/", "'/").replaceAll("`/now/", "`/")
+    .replace("API=c.url.replace(/\\/$/,'')", "API=location.origin")
+    .replace(/<meta name="naver-site-verification"[^>]*>\n?/, "")
+    .replace(/<header>.*?<\/header>/, '<header><a href="/">지금거기</a><span>지금 거기 어때?</span></header>')
+    .replace("지금 현장 검색 - 지금 가도 돼?", "지금거기 - 지금 가도 돼?").replace("지금 현장 검색 - 어디든", "지금거기 - 어디든")
+    .replace("<h1>지금 현장 검색</h1>", "<h1>지금거기 · 지금 현장 검색</h1>")
+    .replace('<a href="/">계산기</a>', '<a href="https://barotool.kr">무료 계산기</a>')
+    .replaceAll("지금 현장 - 바로툴", "지금거기").replace('"short_name":"지금 현장"', '"short_name":"지금거기"').replace('apple-mobile-web-app-title" content="지금 현장"', 'apple-mobile-web-app-title" content="지금거기"')
+    .replaceAll(SRC + "/", `https://${GEOGI}/`)
+    .replaceAll("바로툴이 ", "지금거기가 ").replaceAll("바로툴은 ", "지금거기는 ").replaceAll("바로툴", "지금거기")
+    .replace(/(<title>지금거기 - [^<]*?) \| 지금거기<\/title>/, "$1</title>");
+}
+const GEOGI_ABOUT = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>지금거기 소개 | 지금거기</title><meta name="description" content="지금거기는 어디든 검색하면 지금 날씨, 실시간 인파, 대기 시간, 교통과 방금 올라온 소식을 한 화면에 정리해 주는 무료 서비스입니다."><link rel="canonical" href="https://${GEOGI}/about/"><link rel="stylesheet" href="/assets/style.css"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5831081788127310" crossorigin="anonymous"></script></head><body><header><a href="/">지금거기</a><span>지금 거기 어때?</span></header><main><h1>지금거기 소개</h1><div class="card"><p>지금거기는 "지금 가도 돼? 비 와? 사람 많아?"에 바로 답하려고 만든 무료 서비스예요. 장소나 행사를 검색하면 지금 날씨와 옷차림, 서울시가 발표하는 실시간 인파, 놀이공원 대기 시간, 지하철·버스 도착과 첫차·막차, 방금 올라온 소식과 영상을 한 화면에 모아 드려요.</p><p>회원가입이 없고, 검색한 내용을 개인과 연결해 저장하지 않아요. 수치는 공공기관과 공개 데이터가 발표한 값을 그대로 보여 드리고, 요약은 AI가 공개 자료로 만들기 때문에 틀릴 수 있어요. 중요한 결정 전에는 원문 링크를 함께 확인해 주세요.</p><p>데이터 출처: 서울시 실시간 도시데이터, 서울시 지하철·버스 공개 데이터, MET Norway 날씨 예보, Queue-Times.com, 각 언론사 뉴스, YouTube. 잘못된 정보나 게시 중단 요청은 <a href="/contact/">문의</a>로 알려 주세요.</p></div></main><footer><a href="/">지금거기</a> · <a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 지금거기</footer></body></html>`;
+
+async function geogi(req, url, env, ctx) {
+  const path = url.pathname, H = (type, age = 300) => ({ "content-type": type, "cache-control": `public, max-age=${age}` });
+  if (path === "/robots.txt") return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://${GEOGI}/sitemap.xml\n`, { headers: H("text/plain; charset=utf-8", 3600) });
+  if (path === "/ads.txt") return new Response("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n", { headers: H("text/plain; charset=utf-8", 3600) });
+  if (path === "/about/") return new Response(GEOGI_ABOUT, { headers: H("text/html; charset=utf-8", 3600) });
+  if (path === "/now" || path.startsWith("/now/")) return Response.redirect(`https://${GEOGI}${path.slice(4) || "/"}${url.search}`, 301);
+  if (path.startsWith("/assets/")) { const r = await env.ASSETS.fetch(req); const h = new Headers(r.headers); h.delete("x-robots-tag"); return new Response(r.body, { status: r.status, headers: h }); }
+  const last = path.split("/").pop();
+  if (last && !last.includes(".")) return Response.redirect(`https://${GEOGI}${path}/${url.search}`, 301);
+  const cache = caches.default, key = new Request(`https://${GEOGI}${path}${path.endsWith("data.json") ? url.search : ""}`);
+  if (req.method === "GET") { const hit = await cache.match(key); if (hit) return hit; }
+  const own = path === "/privacy/" || path === "/contact/" || /^\/[0-9a-f]{32}\.txt$/.test(path);
+  const src = path === "/sitemap.xml" ? SRC + "/sitemap-now.xml" : SRC + (own ? "" : "/now") + path;
+  let r;
+  try { r = await fetch(src, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }); }
+  catch (e) { return new Response("잠시 후 다시 시도해 주세요.", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+  if (r.status === 404 && path.endsWith("/") && path !== "/") return Response.redirect(`https://${GEOGI}/?q=${encodeURIComponent(decodeURIComponent(path.replace(/^\/|\/$/g, "")))}`, 302);
+  if (!r.ok) return new Response("찾을 수 없는 주소예요.", { status: r.status === 404 ? 404 : 502, headers: { "content-type": "text/plain; charset=utf-8" } });
+  const type = r.headers.get("content-type") || "application/octet-stream";
+  let out;
+  if (/html|javascript|json|xml|text/.test(type)) {
+    let t = geogiText(await r.text());
+    if (path === "/sitemap.xml") t = t.replace("<url>", `<url><loc>https://${GEOGI}/</loc></url><url><loc>https://${GEOGI}/about/</loc></url><url>`);
+    out = new Response(t, { headers: H(type, /json/.test(type) ? 120 : 300) });
+  } else out = new Response(r.body, { headers: H(type, 86400) });
+  if (req.method === "GET") ctx.waitUntil(cache.put(key, out.clone()));
+  return out;
+}
 const SEOUL_AREAS = ["강남역", "홍대 관광특구", "명동 관광특구", "잠실 관광특구", "이태원 관광특구", "광화문·덕수궁",
   "여의도한강공원", "성수카페거리", "서울숲공원", "경복궁", "뚝섬한강공원", "반포한강공원", "망원한강공원",
   "서울역", "고속터미널역", "신촌·이대역", "건대입구역", "가로수길", "북촌한옥마을", "인사동·익선동"];
@@ -689,6 +737,9 @@ export default {
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    const host = url.hostname, test = host.endsWith(".workers.dev") || host === "localhost" || host === "127.0.0.1";
+    if (host !== GEOGI && !test) return Response.redirect(`https://${GEOGI}${url.pathname}${url.search}`, 301);
+    if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/oauth/")) return host === GEOGI ? geogi(req, url, env, ctx) : env.ASSETS.fetch(req);
     const origin = req.headers.get("origin") || "";
     const cors = { "access-control-allow-origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0], vary: "origin" };
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type" } });
