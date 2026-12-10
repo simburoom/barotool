@@ -47,7 +47,7 @@ def page(tpl, slug, q, title, desc, h1, extra):
     s = s.replace('<meta property="og:url" content="https://barotool.kr/now/">', f'<meta property="og:url" content="{url}">', 1)
     s = s.replace("<h1>지금 현장 검색</h1>", f"<h1>{h1}</h1>", 1)
     s = s.replace('<div id="out"></div>', f'<div id="out"></div>\n{extra}', 1)
-    s = s.replace('<script src="/now/now.js?v=4"></script>', f"<script>window.NOW_Q={json.dumps(q, ensure_ascii=False)}</script>\n<script src=\"/now/now.js?v=4\"></script>", 1)
+    s = s.replace('<script src="/now/now.js?v=5"></script>', f"<script>window.NOW_Q={json.dumps(q, ensure_ascii=False)}</script>\n<script src=\"/now/now.js?v=5\"></script>", 1)
     d = ROOT / "now" / slug
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.html").write_text(s, encoding="utf-8")
