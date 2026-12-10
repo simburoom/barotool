@@ -131,7 +131,7 @@ const PARSE_SYSTEM = `너는 '지금 현장' 검색의 장소 해석기다. 사�
 - gdelt_lang: 현지 언어 영문 이름 소문자(korean, japanese, french, ukrainian, english 등).
 - news_hl: 구글 뉴스 언어 코드(ko, ja, fr, uk, en 등).
 - lat/lon: 대표 좌표(모르면 0). timezone: IANA 이름.
-- seoul_area: 다음 목록 중 해당하는 서울 장소명 하나, 없으면 빈 문자열: ${SEOUL_AREAS.join(", ")}
+- seoul_area: 다음 목록 중 해당하는 서울 장소명 하나, 없으면 빈 문자열: ${SEOUL_AREAS.join(", ")} (검색한 곳이 바로 그 장소일 때만 고른다. 옆 동네를 대신 고르지 않는다. 예: 홍대입구역·홍대는 '홍대 관광특구'이고 '신촌·이대역'이 아니다.)
 - park: 다음 키 중 해당하면 하나(everland, lotteworld, usj, tdl, tds), 놀이기구 이름(예: 티익스프레스→everland)도 포함, 없으면 빈 문자열.
 - subway_station: 검색어가 서울·수도권 지하철역이거나 역 바로 앞 장소면 역 이름('역' 글자 제외, 예: 강남, 홍대입구, 서울), 아니면 빈 문자열.
 - bus_stop: 검색어가 서울 시내 버스정류장을 가리키거나 버스(몇 번 버스, 버스 언제 와 등)를 묻는 경우 그 정류장 이름(예: '강남역 버스'→강남역, '광화문 정류장'→광화문), 아니면 빈 문자열.
@@ -511,10 +511,10 @@ async function refreshThreads(env) {
 
 // ---------- 메인 ----------
 async function parsePlace(q, env, client, model) {
-  const key = new Request(`https://now-cache.barotool.kr/parse3?q=${encodeURIComponent(q.toLowerCase())}`);
+  const key = new Request(`https://now-cache.barotool.kr/parse4?q=${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
-  const kvKey = "parse:" + q.toLowerCase();
+  const kvKey = "parse4:" + q.toLowerCase();
   const saved = await env.KV.get(kvKey, "json").catch(() => null);
   if (saved) return saved;
   const parsed = await client.messages.parse({
