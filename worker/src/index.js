@@ -734,16 +734,18 @@ async function reportsApi(req, url, env, cors) {
   return json({ ok: true, reports: publicReports(list) }, 200, cors);
 }
 
-// 티켓·투어 바로가기(클릭 수 측정용). 제휴 가입 뒤 KLOOK_AID / MRT_AID 가 생기면 제휴 표시와 함께 붙인다.
+// 티켓·투어 바로가기: 제휴 링크로 보내고 클릭 수를 센다(화면에 제휴 표시).
+// 제휴 ID(공개 링크에 그대로 보이는 값이라 비밀 아님, 12-11 가입). 클룩 aid 147545, 마이리얼트립 마케팅 파트너 mylink 9611555.
+const KLOOK_AID = "147545", KLOOK_ADID = "1637585", MRT_LINK = "9611555";
 const GO = {
-  klook: (q, env) => `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}${env.KLOOK_AID ? "&aid=" + encodeURIComponent(env.KLOOK_AID) : ""}`,
-  mrt: (q, env) => `https://www.myrealtrip.com/search?q=${encodeURIComponent(q)}${env.MRT_AID ? "&mylink_id=" + encodeURIComponent(env.MRT_AID) : ""}`,
+  klook: q => `https://affiliate.klook.com/redirect?aid=${KLOOK_AID}&aff_adid=${KLOOK_ADID}&k_site=${encodeURIComponent("https://www.klook.com/ko/search/result/?query=" + encodeURIComponent(q))}`,
+  mrt: q => `https://www.myrealtrip.com/search?q=${encodeURIComponent(q)}&mylink_id=${MRT_LINK}&t_scope=604800&utm_source=mktpartner`,
 };
 function ticketLinks(p, notice, env) {
   if (!p.found || notice || p.road || !(p.park || p.abroad || p.kind === "event" || p.kind === "attraction")) return null;
   const q = encodeURIComponent((p.place_ko || "").slice(0, 40));
   const l = [{ name: "마이리얼트립", path: `/api/go?to=mrt&q=${q}` }, { name: "클룩", path: `/api/go?to=klook&q=${q}` }];
-  return { links: p.abroad ? l.reverse() : l, aff: !!(env.KLOOK_AID || env.MRT_AID) };
+  return { links: p.abroad ? l.reverse() : l, aff: true };
 }
 async function settle(jobs) {
   const keys = Object.keys(jobs), settled = await Promise.allSettled(Object.values(jobs));
@@ -978,7 +980,7 @@ export default {
       if (!GO[to] || !gq) return json({ error: "bad request" }, 400, cors);
       // 클릭 수 기록(하루 단위, 어디로·어떤 검색어). 사람 정보는 남기지 않는다.
       ctx.waitUntil((async () => { const k = "clk:" + kstDay(), m = (await env.KV.get(k, "json").catch(() => null)) || {}; m[to] = (m[to] || 0) + 1; const qs = (m.q ||= {}); if (Object.keys(qs).length < 40 || qs[gq]) qs[gq] = (qs[gq] || 0) + 1; await env.KV.put(k, JSON.stringify(m), { expirationTtl: 90 * 86400 }); })());
-      return new Response(null, { status: 302, headers: { location: GO[to](gq, env), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+      return new Response(null, { status: 302, headers: { location: GO[to](gq), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
     }
     if (url.pathname === "/api/clicks") { const days = {}; for (let i = 0; i < 31; i++) { const d = new Date(Date.now() + 9 * 3600e3 - i * 86400e3).toISOString().slice(0, 10), v = await env.KV.get("clk:" + d, "json").catch(() => null); if (v) days[d] = v; } return json({ days }, 200, cors); }
     if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), its_n: +(await env.KV.get("its:" + kstDay()).catch(() => 0)) || 0, sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
