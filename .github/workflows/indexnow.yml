@@ -1,0 +1,24 @@
+name: indexnow
+on:
+  push:
+    branches: [main]
+    paths: ["sitemap.xml", "now/index.html", ".github/workflows/indexnow.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notify search engines (Naver, Bing) of updated pages
+        run: |
+          K=f8077eb910842056c6d749af675d4645
+          sleep 90
+          curl -sS -o /dev/null -w "key file %{http_code}\n" https://barotool.kr/$K.txt
+          URLS=$(grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's/<[^>]*>//g' | sed 's/.*/"&"/' | paste -sd, -)
+          BODY="{\"host\":\"barotool.kr\",\"key\":\"$K\",\"keyLocation\":\"https://barotool.kr/$K.txt\",\"urlList\":[$URLS]}"
+          for E in https://searchadvisor.naver.com/indexnow https://api.indexnow.org/indexnow; do
+            curl -sS -o /dev/null -w "$E %{http_code}\n" -X POST "$E" -H "content-type: application/json; charset=utf-8" -d "$BODY" || true
+          done
