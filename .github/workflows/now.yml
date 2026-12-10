@@ -26,4 +26,13 @@ jobs:
           git config user.name "barotool-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add now sitemap-now.xml
+          NEWMAP=$(git diff --cached --name-only | grep -c '^sitemap-now.xml$' || true)
           git diff --cached --quiet || (git commit -m "now: 데이터 갱신" && git push)
+          if [ "$NEWMAP" = "1" ]; then
+            K=f8077eb910842056c6d749af675d4645; sleep 60
+            URLS=$(grep -o '<loc>[^<]*</loc>' sitemap-now.xml | sed 's/<[^>]*>//g' | sed 's/.*/"&"/' | paste -sd, -)
+            BODY="{\"host\":\"barotool.kr\",\"key\":\"$K\",\"keyLocation\":\"https://barotool.kr/$K.txt\",\"urlList\":[$URLS]}"
+            for E in https://searchadvisor.naver.com/indexnow https://api.indexnow.org/indexnow; do
+              curl -sS -o /dev/null -w "$E %{http_code}\n" -X POST "$E" -H "content-type: application/json; charset=utf-8" -d "$BODY" || true
+            done
+          fi
