@@ -11,7 +11,7 @@ enabled = true
 binding = "KV"
 
 [triggers]
-crons = ["0 18 * * 1", "*/30 * * * *", "10,40 * * * *"]
+crons = ["0 18 * * 1", "*/30 * * * *", "10,40 * * * *", "*/10 * * * *"]
 
 [assets]
 directory = "./public"
