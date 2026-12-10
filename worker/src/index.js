@@ -350,6 +350,38 @@ async function srcBus(env, stop) {
 }
 
 // ───── 주변 도로 실시간 소통(국가교통정보센터 ITS) ─────
+// 서울 주요 지역: 서울시 실시간 도시데이터에 들어 있는 주변 도로 구간별 속도·소통 등급(서울시 발표값 그대로). 10분 공용 보관.
+async function srcSeoulRoads(env, area) {
+  if (!env.SEOUL_KEY || !area) return null;
+  const ck = "sroads:" + area;
+  const hit = await env.KV.get(ck, "json").catch(() => null);
+  if (hit) return hit.roads?.length ? hit : null;
+  const res = await fetch(`http://openapi.seoul.go.kr:8088/${env.SEOUL_KEY}/json/citydata/1/5/${encodeURIComponent(area)}`, { signal: AbortSignal.timeout(4500) });
+  const d = await res.json();
+  const c = d.CITYDATA || {}, t = c.ROAD_TRAFFIC_STTS || {};
+  const avgd = t.AVG_ROAD_DATA || {}, list = Array.isArray(t.ROAD_TRAFFIC_STTS) ? t.ROAD_TRAFFIC_STTS : [];
+  const by = {};
+  for (const x of list) {
+    const name = String(x.ROAD_NM || "").trim(), spd = +x.SPD;
+    if (!name || !(spd > 0)) continue;
+    (by[name] ||= []).push({ spd, idx: String(x.IDX || ""), from: String(x.START_ND_NM || ""), to: String(x.END_ND_NM || "") });
+  }
+  const rank = { 정체: 0, 서행: 1, 원활: 2 };
+  const roads = Object.entries(by).map(([name, a]) => {
+    const avg = Math.round(a.reduce((n, y) => n + y.spd, 0) / a.length), slow = a.reduce((m, y) => (y.spd < m.spd ? y : m), a[0]);
+    const cnt = {}; for (const y of a) cnt[y.idx] = (cnt[y.idx] || 0) + 1;
+    const state = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0][0] || "";
+    return { name, avg, min: Math.round(slow.spd), links: a.length, state, slow: slow.idx && slow.idx !== "원활" && slow.from && slow.to ? `${slow.from}→${slow.to} ${slow.idx}` : "" };
+  }).sort((a, b) => (rank[a.state] ?? 3) - (rank[b.state] ?? 3) || b.links - a.links).slice(0, 7);
+  const tm = String(avgd.ROAD_TRAFFIC_TIME || ""), m = tm.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/);
+  const out = { roads, time: m ? new Date(`${m[1]}T${m[2]}:00+09:00`).toISOString() : new Date().toISOString(), source: "서울시 실시간 도시데이터", area,
+    overall: avgd.ROAD_TRAFFIC_IDX ? { state: String(avgd.ROAD_TRAFFIC_IDX), spd: +avgd.ROAD_TRAFFIC_SPD || null, msg: String(avgd.ROAD_MSG || "").slice(0, 200) } : null,
+    note: "서울시가 발표한 구간별 속도와 소통 등급 그대로예요." };
+  await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
+  if (!roads.length) await env.KV.put("sroads_last", JSON.stringify({ at: new Date().toISOString(), area, head: JSON.stringify(d).slice(0, 400), keys: Object.keys(c).slice(0, 40) }), { expirationTtl: 7 * 86400 }).catch(() => {});
+  return roads.length ? out : null;
+}
+
 // 장소 반경 약 1.2km 안의 도로 구간 속도를 도로명별로 묶는다. 월 1,000건 한도라 10분 공용 보관 + 하루 상한을 둔다.
 const ITS_DAY_CAP = 30;
 async function srcRoads(env, p) {
@@ -583,7 +615,7 @@ async function build(q, env, quick, who, emit) {
 
   const photoJob = warm && "photo" in warm ? Promise.resolve(warm.photo) : srcPhoto(p).catch(() => null);
   const pre = (k, job) => (warm && warm[k] != null ? Promise.resolve(warm[k]) : job());
-  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: srcRoads(env, p) };
+  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: p.seoul_area ? srcSeoulRoads(env, p.seoul_area) : srcRoads(env, p) };
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
@@ -655,7 +687,7 @@ async function build(q, env, quick, who, emit) {
     w ? `비 판단: ${w.rain_text || (w.rain_soon ? w.rain_soon : "앞으로 3시간 비 소식 없음, 우산 필요 없음")}` : "",
     w?.tomorrow ? `내일 낮: ${w.tomorrow.min}~${w.tomorrow.max}°C, 하늘 ${w.tomorrow.code}, 낮 강수 합계 ${w.tomorrow.mm}mm, 옷차림 '${w.tomorrow.wear}'` : "",
     got.bus?.stops?.length ? "버스 정류장 실시간 도착(방금 조회): " + got.bus.stops.map(st => `${st.name}(${st.next} 방면) ` + st.arrivals.slice(0, 5).map(x => `${x.route}번 ${x.msg}`).join(", ")).join(" / ") : "",
-    got.roads?.roads?.length ? "주변 도로 실시간 속도(국가교통정보센터, 방금 조회. 15km/h 미만 정체, 25 미만 서행, 그 이상 원활): " + got.roads.roads.map(x => `${x.name} 평균 ${x.avg}km/h(${x.state}, 가장 느린 구간 ${x.min}km/h)`).join(", ") : "",
+    got.roads?.roads?.length ? `주변 도로 실시간 속도(${got.roads.source}, 방금 조회)${got.roads.overall ? ` 전체 ${got.roads.overall.state} 평균 ${got.roads.overall.spd}km/h` : ""}: ` + got.roads.roads.map(x => `${x.name} 평균 ${x.avg}km/h(${x.state}${x.slow ? ", 막히는 구간 " + x.slow : ""})`).join(", ") : "",
     got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
@@ -747,7 +779,7 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
-    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
+    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);
       const post = url.pathname !== "/api/reports";
