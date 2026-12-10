@@ -44,6 +44,23 @@ const NOTICE = abroad => ({ text: "사고·재난 상황은 공식 안내가 가
 // 인파·안전은 AI가 판정하지 않는다. 이런 표현이 섞인 문장은 내보내지 않는다.
 const JUDGE = /한산|한적|여유로|붐비|북적|혼잡|사람이? ?(많|적|없)|인파가? ?(많|적|없|몰)|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// KV 무료 한도(쓰기 하루 1,000회) 보호: 쓰기가 실패해도 기능은 계속 돌고, 한도 오류가 나면 10분 동안 쓰기만 건너뛴다.
+let kvOff = 0;
+function guardKV(env) {
+  if (!env.KV || env.KV._g) return env;
+  const kv = env.KV, g = {
+    _g: 1, get: (...a) => kv.get(...a), list: (...a) => kv.list(...a), delete: (...a) => kv.delete(...a).catch(() => {}),
+    put: async (...a) => {
+      if (Date.now() < kvOff) return;
+      try { await kv.put(...a); } catch (e) { if (/limit|quota|exceed|429/i.test(String(e?.message))) kvOff = Date.now() + 600e3; console.log("kv put skip", a[0], String(e?.message).slice(0, 120)); }
+    },
+  };
+  return new Proxy(env, { get: (o, k) => (k === "KV" ? g : o[k]) });
+}
+// 잠깐 쓰는 값은 KV 대신 Cache API(무료·무제한, 지역 서버별 보관)에 둔다.
+const ccKey = k => new Request("https://now-cache.barotool.kr/c/" + encodeURIComponent(k));
+async function ccGet(k) { try { const r = await caches.default.match(ccKey(k)); return r ? await r.json() : null; } catch { return null; } }
+async function ccPut(k, v, ttl) { try { await caches.default.put(ccKey(k), new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + ttl } })); } catch {} }
 async function usageGet(env) { return JSON.parse((await env.KV.get("use:" + kstDay())) || '{"full":0,"ai":0,"web":0,"in":0,"out":0,"limited":0}'); }
 
 const GEOGI = "jigeumgeogi.kr"; // 새 이름 '지금거기' 주소. 화면 파일은 barotool.kr/now/ 것을 그대로 받아 주소·이름만 바꿔 내보낸다(파일을 한 곳에서만 관리).
@@ -450,7 +467,7 @@ async function srcBus(env, stop) {
 async function srcSeoulRoads(env, area) {
   if (!env.SEOUL_KEY || !area) return null;
   const ck = "sroads:" + area;
-  const hit = await env.KV.get(ck, "json").catch(() => null);
+  const hit = await ccGet(ck);
   if (hit) return hit.roads?.length ? hit : null;
   const res = await fetch(`http://openapi.seoul.go.kr:8088/${env.SEOUL_KEY}/json/citydata/1/5/${encodeURIComponent(area)}`, { signal: AbortSignal.timeout(4500) });
   const d = await res.json();
@@ -474,7 +491,7 @@ async function srcSeoulRoads(env, area) {
   const out = { roads, time: m ? new Date(`${m[1]}T${m[2]}:00+09:00`).toISOString() : new Date().toISOString(), source: "서울시 실시간 도시데이터", area,
     overall: avgd.ROAD_TRAFFIC_IDX ? { state: String(avgd.ROAD_TRAFFIC_IDX), spd: +avgd.ROAD_TRAFFIC_SPD || null, msg: String(avgd.ROAD_MSG || "").slice(0, 200) } : null,
     note: "서울시가 발표한 구간별 속도와 소통 등급 그대로예요." };
-  await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
+  await ccPut(ck, out, 600);
   if (!roads.length) await env.KV.put("sroads_last", JSON.stringify({ at: new Date().toISOString(), area, head: JSON.stringify(d).slice(0, 400), keys: Object.keys(c).slice(0, 40) }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return roads.length ? out : null;
 }
@@ -672,12 +689,14 @@ async function settle(jobs) {
 
 // ───── 미리 받아 두기 ─────
 // 자주 찾는 장소(placeList)의 날씨·인파·대기·사진을 10분마다 받아 KV 'warm' 한 키에 저장한다(AI·유튜브는 쓰지 않음).
-const WARM_MAX = 12, WARM_FRESH = 14 * 60e3;
+const WARM_MAX = 12, WARM_FRESH = 35 * 60e3, WARM_LIVE = 12 * 60e3; // 30분마다 받음. 인파·대기는 12분 안의 값만 쓴다.
 const warmKey = q => q.trim().toLowerCase().replace(/\s+/g, " ");
 async function warmGet(env, q) {
   const all = await env.KV.get("warm", "json").catch(() => null);
   const e = all?.[warmKey(q)];
-  return e && Date.now() - e.t < WARM_FRESH ? e : null;
+  if (!e || Date.now() - e.t > WARM_FRESH) return null;
+  if (Date.now() - e.t > WARM_LIVE) { delete e.seoul; delete e.park; }
+  return e;
 }
 async function warmPlaces(env) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 15000 });
@@ -738,7 +757,7 @@ async function build(q, env, quick, who, emit) {
   const newsCount = (got.gnews_ko || []).length + (got.gnews_local || []).length;
   let webNotes = "";
   // 하루 사용량 확인: 상한을 넘으면 AI 요약 없이 실측 정보와 원문 링크만 돌려준다.
-  const use = await usageGet(env), ipKey = `ipu:${kstDay()}:${who || "x"}`, ipN = +(await env.KV.get(ipKey)) || 0;
+  const use = await usageGet(env), ipKey = `ipu:${kstDay()}:${who || "x"}`, ipN = +(await ccGet(ipKey)) || 0;
   const aiOn = !notice && use.ai < AI_CAP && ipN < IP_CAP;
   const add = { full: 1, ai: 0, web: 0, in: 0, out: 0, limited: !notice && !aiOn ? 1 : 0 };
   const tok = u => { add.in += (u?.input_tokens || 0) + (u?.cache_read_input_tokens || 0) + (u?.cache_creation_input_tokens || 0); add.out += u?.output_tokens || 0; };
@@ -820,11 +839,15 @@ async function build(q, env, quick, who, emit) {
   if (pkey && /^[0-9A-Za-z가-힣 ·\-]{2,30}$/.test(p.place_ko || "")) {
     const m = JSON.parse((await env.KV.get("places").catch(() => null)) || "{}");
     const e = (m[pkey] ||= { name: SEED_PLACES[pkey]?.name || p.place_ko, seoul_area: p.seoul_area || undefined, park: p.seoul_area ? undefined : p.park, n: 0, days: [] });
-    e.n++; e.last = new Date().toISOString(); if (!e.days.includes(kstDay())) e.days = [...e.days, kstDay()].slice(-7);
-    await env.KV.put("places", JSON.stringify(m)).catch(() => {});
+    // KV 쓰기를 아끼려고 새 날짜가 아니면 4번에 1번만 4씩 더해 적는다(평균은 같음).
+    const newDay = !e.days.includes(kstDay()), hit = newDay || e.n < 5 || Math.random() < 0.25;
+    if (hit) {
+      e.n += newDay || e.n < 5 ? 1 : 4; e.last = new Date().toISOString(); if (newDay) e.days = [...e.days, kstDay()].slice(-7);
+      await env.KV.put("places", JSON.stringify(m)).catch(() => {});
+    }
   }
   await Promise.all([env.KV.put("use:" + kstDay(), JSON.stringify(u2), { expirationTtl: 40 * 86400 }),
-    aiOn ? env.KV.put(ipKey, String(ipN + 1), { expirationTtl: 86400 }) : null]).catch(() => {});
+    aiOn ? ccPut(ipKey, ipN + 1, 86400) : null]).catch(() => {});
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
     query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
@@ -856,18 +879,21 @@ async function healthCheck(env) {
   const prev = JSON.parse((await env.KV.get("health")) || "{}");
   out.failing_since = out.ok ? null : (prev.failing_since || out.at);
   out.last_source_errors = JSON.parse((await env.KV.get("last_source_errors")) || "null");
-  await env.KV.put("health", JSON.stringify(out));
+  // 상태가 바뀌었거나 1시간이 지났을 때만 적는다.
+  if (prev.ok !== out.ok || !prev.at || Date.now() - Date.parse(prev.at) > 55 * 60e3) await env.KV.put("health", JSON.stringify(out));
   return out;
 }
 
 export default {
   async scheduled(ev, env, ctx) {
+    env = guardKV(env);
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
     else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
-    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
+    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
+    env = guardKV(env);
     const url = new URL(req.url);
     const host = url.hostname, test = host.endsWith(".workers.dev") || host === "localhost" || host === "127.0.0.1";
     if (host !== GEOGI && !test) return Response.redirect(`https://${GEOGI}${url.pathname}${url.search}`, 301);
@@ -881,7 +907,7 @@ export default {
     }
     if (url.pathname === "/api/itsprobe") {
       // ITS 서버가 어느 지역 서버에서 열리는지 확인하는 임시 점검(5분에 1번, 키·영상 주소는 내보내지 않음)
-      if (await env.KV.get("itsprobe")) return json({ wait: true, last: await env.KV.get("itsprobe", "json") }, 200, cors);
+      const lastProbe = await ccGet("itsprobe"); if (lastProbe) return json({ wait: true, last: lastProbe }, 200, cors);
       const out = { at: new Date().toISOString(), colo: req.cf?.colo || null, country: req.cf?.country || null };
       const box = "minX=127.18&maxX=127.26&minY=37.52&maxY=37.57";
       for (const [name, u] of [["traffic", `https://openapi.its.go.kr:9443/trafficInfo?apiKey=${env.ITS_KEY}&type=all&${box}&getType=json`], ["cctv", `https://openapi.its.go.kr:9443/cctvInfo?apiKey=${env.ITS_KEY}&type=all&cctvType=1&${box}&getType=json`]]) {
@@ -893,7 +919,7 @@ export default {
           out[name] = { ms: Date.now() - t0, n: Array.isArray(items) ? items.length : 1, keys: one ? Object.keys(one).slice(0, 20) : Object.keys(r || {}).slice(0, 10), fmt: one?.cctvformat || null, urlHost: one?.cctvurl ? (() => { try { const x = new URL(one.cctvurl); return x.protocol + "//" + x.host + " " + x.pathname.split(".").pop().slice(0, 8); } catch { return "?"; } })() : null, name: one?.cctvname || one?.roadName || null };
         } catch (e) { out[name] = { ms: Date.now() - t0, error: String(e?.message).slice(0, 150) }; }
       }
-      await env.KV.put("itsprobe", JSON.stringify(out), { expirationTtl: 300 }).catch(() => {});
+      await ccPut("itsprobe", out, 300);
       return json(out, 200, cors);
     }
     if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
