@@ -103,21 +103,35 @@ function aiCard(st){
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
+// 이용자 한 줄 제보: 검색한 장소에 지금 있는 사람이 직접 남기는 글
+let REP={},REPMSG='';
+function repCard(q){
+  const st=AIRES[q];if(!st||!(st.quick||st.full)||((st.full||st.quick).place||{}).found===false)return'';
+  const list=(REP[q]||{}).reports||[];
+  const rows=list.map(r=>`<div class="post" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><small>방문자 제보 · ${ago(r.at)}</small>${E(r.text)}</div><button type="button" data-flag="${E(r.id)}" title="부적절한 글 신고" style="border:0;background:none;color:#8a94a6;font-size:12px;cursor:pointer;padding:4px">신고</button></div>`).join('');
+  return `<div class="card" id="rep"><h2>지금 여기 있는 사람들이 남긴 글</h2>${rows||'<p class="note" style="margin-top:0">아직 올라온 글이 없어요. 지금 거기 계신다면 첫 소식을 남겨 주세요.</p>'}
+  <form id="repf" style="display:flex;gap:8px;margin-top:10px"><input id="rept" maxlength="100" placeholder="예: 줄 20분 정도, 생각보다 한산해요" autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border:1px solid #d5dbe5;border-radius:10px;font-size:15px"><button style="padding:10px 14px;border:0;border-radius:10px;background:#0f5132;color:#fff;font-size:15px;cursor:pointer">올리기</button></form>
+  <p class="note" id="repm" style="margin:6px 0 0">${E(REPMSG)||'로그인 없이 한 줄만 남겨요. 연락처·특정인 위치·광고는 올릴 수 없고, 12시간 뒤 자동으로 지워져요.'}</p></div>`}
+function loadRep(q){if(!API||REP[q])return;REP[q]={reports:[]};fetch(API+'/api/reports?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{REP[q]={reports:d.reports||[]};if($('#q').value.trim()===q&&(d.reports||[]).length)render(q)}).catch(()=>{})}
+function repSend(path,body,q){return fetch(API+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(d.reports)REP[q]={reports:d.reports};return d})}
+document.addEventListener('submit',e=>{if(e.target.id!=='repf')return;e.preventDefault();const q=$('#q').value.trim(),t=$('#rept').value.trim();if(!t)return;
+  $('#repm').textContent='확인하는 중…';repSend('/api/report',{q,text:t},q).then(d=>{REPMSG=d.error||'올렸어요. 고맙습니다!';render(q);REPMSG=''}).catch(()=>{$('#repm').textContent='잠시 후 다시 시도해 주세요.'})});
+document.addEventListener('click',e=>{const id=e.target&&e.target.dataset&&e.target.dataset.flag;if(!id)return;const q=$('#q').value.trim();e.target.disabled=true;e.target.textContent='신고됨';repSend('/api/report/flag',{q,id},q).then(()=>{REPMSG='신고가 접수됐어요.';render(q);REPMSG=''}).catch(()=>{})});
 let AIRES={};
 function ai(q){
   if(!API||!q||AIRES[q])return;const st=AIRES[q]={loading:true};
   const u=API+'/api/now?q='+encodeURIComponent(q),done=()=>{if($('#q').value.trim()===q)render(q)};
-  fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d}).catch(()=>{}).finally(done);
+  fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d;loadRep(q)}).catch(()=>{}).finally(done);
   fetch(u).then(r=>r.json()).then(d=>{st.full=d}).catch(()=>{st.full={error:1}}).finally(()=>{st.loading=false;done()});
 }
 function render(q){
   const out=$('#out');if(!q){out.innerHTML='';return}
   if(!D&&!API){out.innerHTML='<div class="card">불러오는 중…</div>';return}
-  const {hits,ride}=D?search(q):{hits:[],ride:null};let h=API?aiCard(AIRES[q]):'';
+  const {hits,ride}=D?search(q):{hits:[],ride:null};const typed=($('#rept')||{}).value||'';let h=API?aiCard(AIRES[q])+repCard(q):'';
   if(!hits.length&&!API)h+=`<div class="card"><h2>“${E(q)}”</h2><p class="note">아직 바로툴이 직접 모으는 장소가 아니에요. 아래에서 지금 올라오는 글을 바로 확인하세요.</p></div>`;
   if(!API)for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
   h+=links(clean(q)?q.replace(/\s*(날씨|대기시간|지금|현재|상황)\s*/g,' ').trim()||q:q,hits[0]&&hits[0].tag);
-  out.innerHTML=h;
+  out.innerHTML=h;if(typed&&$('#rept')&&!REPMSG.startsWith('올렸'))$('#rept').value=typed;
   if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
 function go(q){$('#q').value=q;history.replaceState(null,'','?q='+encodeURIComponent(q));ai(q);render(q)}

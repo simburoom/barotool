@@ -63,12 +63,25 @@ jobs:
         run: |
           sleep 20
           echo "oauth start: $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" "${{ steps.deploy.outputs.url }}/oauth/threads/start" | sed -E "s/client_id=[0-9]+/client_id=***/; s/state=[^&]+/state=***/")"
-          for q in "강남역 버스 정류장" "광화문 버스"; do
+          for q in "강남역 버스 정류장"; do
             echo "=== quick $q"
             curl -sS -G --max-time 60 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -d stage=quick -w "\nHTTP %{http_code} %{time_total}s\n" || true
             echo "=== full $q"
             curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
           done
+      - name: Report feature test
+        if: steps.deploy.outputs.url != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          U="${{ steps.deploy.outputs.url }}"
+          post(){ curl -sS --max-time 40 -X POST "$U$1" -H 'content-type: application/json' -d "$2" -w "\nHTTP %{http_code}\n" || true; }
+          echo "=== reject: phone";    post /api/report '{"q":"마라도","text":"문의는 010-1234-5678 로 주세요"}'
+          echo "=== reject: tracking"; post /api/report '{"q":"마라도","text":"지금 유명 배우가 선착장 앞 식당에 앉아 있어요"}'
+          echo "=== accept";           post /api/report '{"q":"마라도","text":"선착장 줄이 짧고 바람이 꽤 불어요"}'
+          echo "=== list";             curl -sS -G --max-time 40 "$U/api/reports" --data-urlencode "q=마라도" -w "\nHTTP %{http_code}\n" || true
+          npx wrangler kv key delete "r:마라도" --binding KV --remote || true
       - name: Save API URL for the site
         if: steps.deploy.outputs.url != ''
         working-directory: .
