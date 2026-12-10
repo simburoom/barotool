@@ -62,7 +62,7 @@ def main():
         if today_kst > until:
             continue
         n = html.escape(slug)
-        url = page(tpl, slug, q, f"{n} 지금 상황 - 실시간 인파·날씨·현장 소식 | 바로툴", html.escape(intro), f"{n} 지금 상황",
+        url = page(tpl, slug, q, f"{n} 지금 사람 많아? 실시간 상황·날씨·현장 소식 | 바로툴", html.escape(intro), f"{n} 지금 상황",
                    f'<div class="card"><h2>{n}, 가기 전에</h2><p>{html.escape(intro)}</p><p class="note">이 페이지는 열 때마다 지금 시점의 공개 데이터로 새로 채워져요.</p></div>')
         events.append({"name": slug, "url": url})
     places = get("/api/places").get("places", [])
@@ -79,7 +79,7 @@ def main():
         url = f"{SITE}/now/{urllib.parse.quote(name)}/"
         what = "실시간 인파" if kind == "seoul" else "대기 상황"
         src = "서울시 실시간 도시데이터" if kind == "seoul" else "Queue-Times.com"
-        title = f"{n} 지금 상황 - {what}·날씨 | 바로툴"
+        title = f"{n} 지금 사람 많아? {what}·날씨·교통 | 바로툴"
         desc = f"{n} 지금 가도 될까요? {what}, 지금 날씨와 옷차림, 방금 올라온 소식을 한 화면에서 확인하세요. 30분마다 기록합니다."
         snap = f'<div class="card"><h2>{n} 오늘 기록</h2>{table(kind, today[-12:]) or "<p class=note>오늘 기록이 곧 쌓여요.</p>"}'
         if yday:

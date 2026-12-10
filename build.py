@@ -33,9 +33,9 @@ def page(path,title,desc,body,script=""):
 </body></html>'''
     p=pathlib.Path(path or ".")/"index.html"; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(html,encoding="utf-8")
 
-page("", "바로툴 - 월급 실수령액·주휴수당·퇴직금 무료 계산기 (2026)",
- "2026년 기준 월급 실수령액, 주휴수당, 퇴직금, 연차, 부가세를 바로 계산하세요. 회원가입 없이 무료.",
- '''<h1>바로 쓰는 무료 계산기</h1><p class="sub">2026년 요율 기준, 회원가입 없이 바로 계산하세요.</p>
+page("", "바로툴 - 지금 현장 검색(실시간 인파·날씨·대기줄) · 월급 실수령액 계산기",
+ "지금 가도 될까? 강남역·에버랜드·오사카 어디든 실시간 인파, 날씨, 대기줄, 버스·지하철 도착을 한눈에. 2026년 월급 실수령액·주휴수당·퇴직금 계산기도 회원가입 없이 무료.",
+ '''<h1>지금 현장 검색과 무료 계산기</h1><p class="sub">어디든 지금 상황을 바로 확인하고, 2026년 요율 기준 계산기도 회원가입 없이 쓰세요.</p>
 <div class="list"><a href="/now/"><b>지금 현장 검색 <span style="font-size:12px;color:#c0392b">NEW</span></b>어디든 검색하면 지금 날씨·인파·줄·교통 상황을 한눈에</a>
 <a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
 <a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
