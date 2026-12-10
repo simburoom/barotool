@@ -502,7 +502,10 @@ async function srcSeoulRoads(env, area) {
 
 // 국가교통정보센터(ITS) 공개 자료. 월 1,000건 한도라 결과는 Cache API에 보관하고 하루 상한을 둔다.
 const ITS_DAY_CAP = 30;
-async function itsCall(env, path, q, ms = 7000, cap = ITS_DAY_CAP) {
+// 같은 키로 동시에 부르면 응답이 멈춰서 한 번에 하나씩 차례로 부른다.
+let itsChain = Promise.resolve();
+function itsCall(...a) { const run = itsChain.then(() => itsCall1(...a)); itsChain = run.catch(() => {}); return run; }
+async function itsCall1(env, path, q, ms = 7000, cap = ITS_DAY_CAP) {
   if (env.ITS_ON === "0" || !env.ITS_KEY) return null;
   const dk = "its:" + kstDay(), n = +(await env.KV.get(dk).catch(() => 0)) || 0;
   if (n >= cap) return null;
@@ -547,7 +550,7 @@ const josa = (w, a, b) => { const c = (w || "").charCodeAt((w || "").length - 1)
 async function srcRoad(env, p) {
   const name = (p.road || "").replace(/\s+/g, "");
   if (!name || p.abroad || (!p.lat && !p.lon)) return null;
-  const d = p.road_local ? 0.03 : 0.07, ck = `road:${name}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}:${d}`;
+  const d = p.road_local ? 0.03 : 0.045, ck = `road:${name}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}:${d}`;
   const hit = await ccGet(ck);
   if (hit) return hit.avg ? hit : null;
   const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, d), 9000);
@@ -568,7 +571,7 @@ async function srcRoad(env, p) {
 // 도로 CCTV(고속도로·국도만 제공). 영상은 우리 서버를 거치지 않고 공식 주소를 그대로 재생한다.
 async function srcCctv(env, p) {
   if (p.abroad || (!p.lat && !p.lon)) return null;
-  const road = (p.road || "").replace(/\s+/g, ""), d = road && !p.road_local ? 0.07 : 0.035, ck = `cctv:${road}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+  const road = (p.road || "").replace(/\s+/g, ""), d = road && !p.road_local ? 0.06 : 0.04, ck = `cctv:${road}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
   const hit = await ccGet(ck);
   if (hit) return hit.cams?.length ? hit : null;
   const items = await itsCall(env, "cctvInfo", "type=all&cctvType=4&" + itsBox(p.lon, p.lat, d));
