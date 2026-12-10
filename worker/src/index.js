@@ -111,7 +111,7 @@ const SUMMARY_SYSTEM = `너는 그 장소를 잘 아는 친구처럼, 검색한 
   · 우산: 주어진 '비 판단'을 바탕으로 우산이 필요한지, 없어도 되는지.
   · 대기: 놀이기구 줄이 긴지, 기다릴 만한지(대기 분 수치가 있을 때만).
   · 대안: 붐비거나 줄이 길 때만, 자료에 있는 것(대기가 짧은 다른 놀이기구 등) 안에서 제안.
-  · 교통: 주어진 지하철·버스 실시간 도착 정보나, 6시간 안에 올라온 통제·사고·정체 소식이 있을 때만. '평소에도 막히는 편이니 여유 있게 출발하세요' 같은 일반론은 쓰지 않는다. 실시간 근거가 없으면 교통 항목을 만들지 않는다.
+  · 교통: 주어진 '주변 도로 실시간 속도'가 있으면 어느 도로가 막히고 어느 도로가 그나마 원활한지 도로 이름과 속도로 답한다(차로 가는 사람 기준, 더 원활한 쪽을 권한다). 그 밖에는 주어진 지하철·버스 실시간 도착 정보나, 6시간 안에 올라온 통제·사고·정체 소식이 있을 때만. '평소에도 막히는 편이니 여유 있게 출발하세요' 같은 일반론은 쓰지 않는다. 실시간 근거가 없으면 교통 항목을 만들지 않는다.
   · 현지 소식·일정: 최근 보도가 있을 때만.
 - points: 0~3개. 48시간 안의 소식만 쓴다(이틀 넘은 소식, '시점 미상' 자료는 지금 소식처럼 쓰지 않는다). 근거가 된 최신 소식을 한 줄씩, 끝에 '(N분 전)' 같은 시점을 붙이고 refs에 자료 번호. 날씨 수치만 되풀이하는 줄은 쓰지 않는다.
 - relevant: 검색한 장소의 지금 상황과 실제로 관련 있는 자료 번호만(이름만 겹치는 무관한 기사 제외). 그 장소를 비추는 라이브캠·현장 라이브 영상은 포함한다.
@@ -299,6 +299,44 @@ async function srcBus(env, stop) {
   // 도착 노선이 많은 정류장을 먼저 보여 준다(같으면 이름이 정확히 맞는 곳 순서 유지). 운행이 끝난 시간에도 첫차 안내를 위해 남긴다.
   const ok = stops.filter(x => x.arrivals.length || x.ended.length).sort((a, b) => b.n - a.n).slice(0, 2);
   return ok.length ? { stops: ok } : null;
+}
+
+// ───── 주변 도로 실시간 소통(국가교통정보센터 ITS) ─────
+// 장소 반경 약 1.2km 안의 도로 구간 속도를 도로명별로 묶는다. 월 1,000건 한도라 10분 공용 보관 + 하루 상한을 둔다.
+const ITS_DAY_CAP = 30;
+async function srcRoads(env, p) {
+  // ITS 서버가 해외 IP(Cloudflare·GitHub)에서 오는 요청에 응답하지 않아 꺼 둔다(12-10 확인: 시간 초과). 국내 경유 경로가 생기면 ITS_ON=1.
+  if (env.ITS_ON !== "1" || !env.ITS_KEY || p.abroad || (!p.lat && !p.lon)) return null;
+  const ck = `roads:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+  const hit = await env.KV.get(ck, "json").catch(() => null);
+  if (hit) return hit.roads?.length ? hit : null;
+  const dk = "its:" + kstDay(), n = +(await env.KV.get(dk).catch(() => 0)) || 0;
+  if (n >= ITS_DAY_CAP) return null;
+  await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 }).catch(() => {});
+  const d = 0.012, q = `apiKey=${encodeURIComponent(env.ITS_KEY)}&type=all&drcType=all&minX=${(p.lon - d * 1.25).toFixed(6)}&maxX=${(p.lon + d * 1.25).toFixed(6)}&minY=${(p.lat - d).toFixed(6)}&maxY=${(p.lat + d).toFixed(6)}&getType=json`;
+  let r;
+  try { r = await getJSON("https://openapi.its.go.kr:9443/trafficInfo?" + q, {}, 6000); }
+  catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }).catch(() => {}); throw e; }
+  const items = r?.body?.items || r?.response?.body?.items || [];
+  const by = {};
+  let at = "";
+  for (const x of Array.isArray(items) ? items : []) {
+    const name = (x.roadName || "").trim(), v = +x.speed;
+    if (!name || !(v > 0)) continue;
+    (by[name] ||= []).push(v);
+    if ((x.createdDate || "") > at) at = x.createdDate;
+  }
+  // 일반도로 기준(서울시 교통정보와 같은 구분): 15km/h 미만 정체, 25km/h 미만 서행, 그 이상 원활.
+  const state = v => (v < 15 ? "정체" : v < 25 ? "서행" : "원활");
+  const roads = Object.entries(by).filter(([, a]) => a.length >= 2).map(([name, a]) => {
+    const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length), min = Math.round(Math.min(...a));
+    return { name, avg, min, links: a.length, state: state(avg) };
+  }).sort((a, b) => b.links - a.links).slice(0, 6);
+  const time = /^\d{14}$/.test(at) ? new Date(`${at.slice(0, 4)}-${at.slice(4, 6)}-${at.slice(6, 8)}T${at.slice(8, 10)}:${at.slice(10, 12)}:00+09:00`).toISOString() : new Date().toISOString();
+  const out = { roads, time, source: "국가교통정보센터(ITS)", raw: roads.length ? undefined : JSON.stringify(r).slice(0, 200) };
+  await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
+  await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), roads: roads.length, head: JSON.stringify(r).slice(0, 300) }), { expirationTtl: 7 * 86400 }).catch(() => {});
+  return roads.length ? out : null;
 }
 
 async function srcPark(key, rideQuery) {
@@ -497,11 +535,11 @@ async function build(q, env, quick, who, emit) {
 
   const photoJob = warm && "photo" in warm ? Promise.resolve(warm.photo) : srcPhoto(p).catch(() => null);
   const pre = (k, job) => (warm && warm[k] != null ? Promise.resolve(warm[k]) : job());
-  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)) };
+  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: srcRoads(env, p) };
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
-    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null,
+    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
       crowd: crowdOut(crowd),
       park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
@@ -569,6 +607,7 @@ async function build(q, env, quick, who, emit) {
     w ? `비 판단: ${w.rain_text || (w.rain_soon ? w.rain_soon : "앞으로 3시간 비 소식 없음, 우산 필요 없음")}` : "",
     w?.tomorrow ? `내일 낮: ${w.tomorrow.min}~${w.tomorrow.max}°C, 하늘 ${w.tomorrow.code}, 낮 강수 합계 ${w.tomorrow.mm}mm, 옷차림 '${w.tomorrow.wear}'` : "",
     got.bus?.stops?.length ? "버스 정류장 실시간 도착(방금 조회): " + got.bus.stops.map(st => `${st.name}(${st.next} 방면) ` + st.arrivals.slice(0, 5).map(x => `${x.route}번 ${x.msg}`).join(", ")).join(" / ") : "",
+    got.roads?.roads?.length ? "주변 도로 실시간 속도(국가교통정보센터, 방금 조회. 15km/h 미만 정체, 25 미만 서행, 그 이상 원활): " + got.roads.roads.map(x => `${x.name} 평균 ${x.avg}km/h(${x.state}, 가장 느린 구간 ${x.min}km/h)`).join(", ") : "",
     got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
@@ -609,7 +648,7 @@ async function build(q, env, quick, who, emit) {
     aiOn ? env.KV.put(ipKey, String(ipN + 1), { expirationTtl: 86400 }) : null]).catch(() => {});
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
-    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null,
+    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
     crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: outItems(so),
   };
@@ -657,7 +696,7 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
-    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
+    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);
       const post = url.pathname !== "/api/reports";

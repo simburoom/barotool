@@ -44,6 +44,7 @@ jobs:
           SEOUL_KEY: ${{ secrets.SEOUL_KEY }}
           SEOUL_SUBWAY_KEY: ${{ secrets.SEOUL_SUBWAY_KEY }}
           BUS_KEY: ${{ secrets.BUS_KEY }}
+          ITS_KEY: ${{ secrets.ITS_KEY }}
           BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
           BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
           YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
@@ -53,7 +54,7 @@ jobs:
           ALERTS_UA_TOKEN: ${{ secrets.ALERTS_UA_TOKEN }}
         run: |
           node -e '
-            const k=["ANTHROPIC_API_KEY","SEOUL_KEY","SEOUL_SUBWAY_KEY","BUS_KEY","BSKY_HANDLE","BSKY_APP_PASSWORD","YOUTUBE_KEY","THREADS_TOKEN","THREADS_APP_ID","THREADS_APP_SECRET","ALERTS_UA_TOKEN"];
+            const k=["ANTHROPIC_API_KEY","SEOUL_KEY","SEOUL_SUBWAY_KEY","BUS_KEY","ITS_KEY","BSKY_HANDLE","BSKY_APP_PASSWORD","YOUTUBE_KEY","THREADS_TOKEN","THREADS_APP_ID","THREADS_APP_SECRET","ALERTS_UA_TOKEN"];
             const o={};for(const n of k)if(process.env[n])o[n]=process.env[n];
             require("fs").writeFileSync("/tmp/s.json",JSON.stringify(o));console.log("secrets:",Object.keys(o).join(","));'
           npx wrangler secret bulk /tmp/s.json
@@ -71,6 +72,8 @@ jobs:
           done
       - name: Safety checks
         if: steps.deploy.outputs.url != ''
+        env:
+          ITS_KEY: ${{ secrets.ITS_KEY }}
         run: |
           U="${{ steps.deploy.outputs.url }}"
           echo "=== reports closed (expect 404)"; curl -sS -o /dev/null -w "HTTP %{http_code}\n" -G "$U/api/reports" --data-urlencode "q=마라도" || true
