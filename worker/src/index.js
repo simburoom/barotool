@@ -371,8 +371,9 @@ async function srcSeoulRoads(env, area) {
     const avg = Math.round(a.reduce((n, y) => n + y.spd, 0) / a.length), slow = a.reduce((m, y) => (y.spd < m.spd ? y : m), a[0]);
     const cnt = {}; for (const y of a) cnt[y.idx] = (cnt[y.idx] || 0) + 1;
     const state = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0][0] || "";
-    return { name, avg, min: Math.round(slow.spd), links: a.length, state, slow: slow.idx && slow.idx !== "원활" && slow.from && slow.to ? `${slow.from}→${slow.to} ${slow.idx}` : "" };
-  }).sort((a, b) => (rank[a.state] ?? 3) - (rank[b.state] ?? 3) || b.links - a.links).slice(0, 7);
+    return { name, avg, min: Math.round(slow.spd), links: a.length, state, slow: slow.idx && slow.idx !== "원활" && slow.from && slow.to && slow.from !== slow.to ? `${slow.from}→${slow.to} ${slow.idx}` : "" };
+  })// 큰길(…로, …대로)을 먼저, 그 안에서는 막히는 순. 골목(…길)은 뒤로.
+  .sort((a, b) => /길$/.test(a.name) - /길$/.test(b.name) || (rank[a.state] ?? 3) - (rank[b.state] ?? 3) || b.links - a.links).slice(0, 7);
   const tm = String(avgd.ROAD_TRAFFIC_TIME || ""), m = tm.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/);
   const out = { roads, time: m ? new Date(`${m[1]}T${m[2]}:00+09:00`).toISOString() : new Date().toISOString(), source: "서울시 실시간 도시데이터", area,
     overall: avgd.ROAD_TRAFFIC_IDX ? { state: String(avgd.ROAD_TRAFFIC_IDX), spd: +avgd.ROAD_TRAFFIC_SPD || null, msg: String(avgd.ROAD_MSG || "").slice(0, 200) } : null,
