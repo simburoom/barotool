@@ -81,7 +81,7 @@ jobs:
           echo "=== places"; curl -sS "$U/api/places" || true; echo; curl -sS -G "$U/api/history" --data-urlencode "place=강남역" | cut -c1-400 || true; echo
           echo "=== stream (first line time vs total)"; curl -sS -N -G --max-time 90 "$U/api/now" --data-urlencode "q=명동 지금" -d stream=1 -w "\nHTTP %{http_code} first %{time_starttransfer}s total %{time_total}s\n" | cut -c1-300 || true
           echo "=== warm (seed place, quick)"; sleep 5; curl -sS -G --max-time 60 "$U/api/now" --data-urlencode "q=성수" -d stage=quick -o /dev/null -w "HTTP %{http_code} %{time_total}s\n" || true
-          echo "=== bus order"; curl -sS -G --max-time 60 "$U/api/now" --data-urlencode "q=서울역 버스 정류장" -d stage=quick | python3 -c "import sys,json;d=json.load(sys.stdin);print([(s['name'],s.get('n')) for s in (d.get('bus') or {}).get('stops',[])])" || true
+          echo "=== bus order"; curl -sS -G --max-time 60 "$U/api/now" --data-urlencode "q=서울역 버스 정류장" -d stage=quick | python3 -c "import sys,json;d=json.load(sys.stdin);print([(s['name'],s.get('n'),[(x['route'],x.get('first'),x.get('last')) for x in s['arrivals'][:3]],s.get('ended',[])[:2]) for s in (d.get('bus') or {}).get('stops',[])])" || true
           echo "=== usage"; curl -sS "$U/api/health" | python3 -c "import sys,json;print(json.load(sys.stdin).get('usage'))" || true
       - name: Save API URL for the site
         if: steps.deploy.outputs.url != ''
