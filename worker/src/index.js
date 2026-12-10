@@ -879,6 +879,23 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
+    if (url.pathname === "/api/itsprobe") {
+      // ITS 서버가 어느 지역 서버에서 열리는지 확인하는 임시 점검(5분에 1번, 키·영상 주소는 내보내지 않음)
+      if (await env.KV.get("itsprobe")) return json({ wait: true, last: await env.KV.get("itsprobe", "json") }, 200, cors);
+      const out = { at: new Date().toISOString(), colo: req.cf?.colo || null, country: req.cf?.country || null };
+      const box = "minX=127.18&maxX=127.26&minY=37.52&maxY=37.57";
+      for (const [name, u] of [["traffic", `https://openapi.its.go.kr:9443/trafficInfo?apiKey=${env.ITS_KEY}&type=all&${box}&getType=json`], ["cctv", `https://openapi.its.go.kr:9443/cctvInfo?apiKey=${env.ITS_KEY}&type=all&cctvType=1&${box}&getType=json`]]) {
+        const t0 = Date.now();
+        try {
+          const r = await getJSON(u, {}, 7000);
+          const items = r?.response?.data || r?.body?.items || [];
+          const one = Array.isArray(items) ? items[0] : items;
+          out[name] = { ms: Date.now() - t0, n: Array.isArray(items) ? items.length : 1, keys: one ? Object.keys(one).slice(0, 20) : Object.keys(r || {}).slice(0, 10), fmt: one?.cctvformat || null, urlHost: one?.cctvurl ? (() => { try { const x = new URL(one.cctvurl); return x.protocol + "//" + x.host + " " + x.pathname.split(".").pop().slice(0, 8); } catch { return "?"; } })() : null, name: one?.cctvname || one?.roadName || null };
+        } catch (e) { out[name] = { ms: Date.now() - t0, error: String(e?.message).slice(0, 150) }; }
+      }
+      await env.KV.put("itsprobe", JSON.stringify(out), { expirationTtl: 300 }).catch(() => {});
+      return json(out, 200, cors);
+    }
     if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);
