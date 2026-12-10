@@ -85,7 +85,8 @@ function aiCard(st){
   const vidId=hv&&(hv.url.split('v=')[1]||'');
   const photo=hv?`<div class="hero" data-v="${E(vidId)}" style="position:relative;cursor:pointer;margin-bottom:4px"><img src="https://i.ytimg.com/vi/${E(vidId)}/${hv.live?'hqdefault_live':'hqdefault'}.jpg" alt="${name}" style="width:100%;aspect-ratio:16/9;max-height:240px;object-fit:cover;border-radius:10px;display:block;background:#dfe3ea"><span style="position:absolute;left:10px;top:10px;background:${hv.live?'#c53030':'#1d2433'};color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px">${hv.live?'● LIVE 지금 화면':ago(hv.time)+' 영상'}</span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:54px;height:54px;line-height:54px;text-align:center;font-size:22px">▶</span></div><p class="note" style="margin:4px 0 10px">${E(hv.title).slice(0,50)} · ${E(hv.site||'YouTube')}</p>`
     :(!st.loading||!API)?photoHtml((a&&a.photo)||(q&&q.photo),name):'';
-  let h=`<div class="card" id="ai">${photo}<h2>${name} 지금 ${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
+  const fq=base.query||'',on=favs().includes(fq);
+  let h=`<div class="card" id="ai">${photo}<h2>${name} 지금 <button type="button" class="fav" data-q="${E(fq)}" aria-label="즐겨찾기" title="${on?'즐겨찾기 해제':'즐겨찾기에 추가'}" style="float:right;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:${on?'#e0a100':'#9aa3b2'}">${on?'★':'☆'}</button>${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
   const nt=base.notice;
   if(nt){
     h+=`<p style="font-size:17px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(nt.text)}</p><div class="links">${(nt.links||[]).map(l=>`<a href="${E(l.url)}"${/^https/.test(l.url)?' target="_blank" rel="noopener"':''}>${E(l.name)}</a>`).join('')}</div>`;
@@ -110,6 +111,11 @@ function aiCard(st){
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
+// 즐겨찾기: 이 기기에만 저장한다(로그인·서버 저장 없음).
+function favs(){try{return JSON.parse(localStorage.getItem('nowFav')||'[]')}catch(e){return[]}}
+function favDraw(){let el=$('#favs');if(!el){el=document.createElement('div');el.className='chips';el.id='favs';$('#chips').before(el)}
+  const f=favs();el.style.display=f.length?'':'none';el.innerHTML=f.map(c=>`<a href="/now/?q=${encodeURIComponent(c)}" style="background:#fff4d6;color:#7a5400">★ ${E(c)}</a>`).join('')}
+function favToggle(q){if(!q)return;let f=favs();f=f.includes(q)?f.filter(x=>x!==q):[q].concat(f).slice(0,8);try{localStorage.setItem('nowFav',JSON.stringify(f))}catch(e){}favDraw()}
 let AIRES={};
 function ai(q){
   if(!API||!q||AIRES[q])return;const st=AIRES[q]={loading:true};
@@ -135,6 +141,7 @@ function render(q){
   if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
 function go(q){$('#q').value=q;history.replaceState(null,'',(window.NOW_Q?'/now/':'')+'?q='+encodeURIComponent(q));ai(q);render(q)}
+favDraw();$('#out').addEventListener('click',e=>{const b=e.target.closest('.fav');if(b){favToggle(b.dataset.q);render($('#q').value.trim())}});
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
 fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=(d.events||[]).slice(0,4).concat(d.places).slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');
