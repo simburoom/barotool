@@ -313,7 +313,9 @@ async function srcRoads(env, p) {
   if (n >= ITS_DAY_CAP) return null;
   await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 }).catch(() => {});
   const d = 0.012, q = `apiKey=${encodeURIComponent(env.ITS_KEY)}&type=all&drcType=all&minX=${(p.lon - d * 1.25).toFixed(6)}&maxX=${(p.lon + d * 1.25).toFixed(6)}&minY=${(p.lat - d).toFixed(6)}&maxY=${(p.lat + d).toFixed(6)}&getType=json`;
-  const r = await getJSON("https://openapi.its.go.kr:9443/trafficInfo?" + q, {}, 4500);
+  let r;
+  try { r = await getJSON("https://openapi.its.go.kr:9443/trafficInfo?" + q, {}, 6000); }
+  catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }).catch(() => {}); throw e; }
   const items = r?.body?.items || r?.response?.body?.items || [];
   const by = {};
   let at = "";
@@ -332,6 +334,7 @@ async function srcRoads(env, p) {
   const time = /^\d{14}$/.test(at) ? new Date(`${at.slice(0, 4)}-${at.slice(4, 6)}-${at.slice(6, 8)}T${at.slice(8, 10)}:${at.slice(10, 12)}:00+09:00`).toISOString() : new Date().toISOString();
   const out = { roads, time, source: "국가교통정보센터(ITS)", raw: roads.length ? undefined : JSON.stringify(r).slice(0, 200) };
   await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
+  await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), roads: roads.length, head: JSON.stringify(r).slice(0, 300) }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return roads.length ? out : null;
 }
 
@@ -692,7 +695,7 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
-    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
+    if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);
       const post = url.pathname !== "/api/reports";
