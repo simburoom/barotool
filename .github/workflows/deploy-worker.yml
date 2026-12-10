@@ -78,6 +78,7 @@ jobs:
           curl -sS -G --max-time 90 "$U/api/now" --data-urlencode "q=강남역 화재" | python3 -c "import sys,json;d=json.load(sys.stdin);print('notice',bool(d.get('notice')),'summary',d.get('summary'),'items',len(d.get('items',[])),'crowd',d.get('crowd'))" || true
           echo "=== normal query (expect no crowd/safety judgement)"
           curl -sS -G --max-time 90 "$U/api/now" --data-urlencode "q=홍대" | python3 -c "import sys,json;d=json.load(sys.stdin);print(json.dumps({'summary':d.get('summary'),'crowd':d.get('crowd')},ensure_ascii=False)[:1500])" || true
+          echo "=== places"; curl -sS "$U/api/places" || true; echo; curl -sS -G "$U/api/history" --data-urlencode "place=강남역" | cut -c1-400 || true; echo
           echo "=== usage"; curl -sS "$U/api/health" | python3 -c "import sys,json;print(json.load(sys.stdin).get('usage'))" || true
       - name: Save API URL for the site
         if: steps.deploy.outputs.url != ''

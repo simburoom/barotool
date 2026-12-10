@@ -9,6 +9,32 @@ const UA = "barotool-now/0.2 (+https://barotool.kr/about/)";
 const CACHE_SEC = 900;
 // 안전장치(12-10 운영 결정): 자유 글 제보는 닫아 두고, 하루 AI 사용량에 상한을 둔다.
 const REPORTS_OPEN = false;
+// 장소 페이지: 실측 데이터(서울시 인파·놀이공원 대기)가 있고 검색이 쌓인 곳만 고정 주소를 만든다(얇은 페이지 방지).
+const PAGE_MIN_SEARCHES = 5, PAGE_MIN_DAYS = 2, PAGE_MAX = 150;
+const SEED_PLACES = { "seoul:강남역": { name: "강남역", seoul_area: "강남역" }, "seoul:홍대 관광특구": { name: "홍대", seoul_area: "홍대 관광특구" },
+  "seoul:명동 관광특구": { name: "명동", seoul_area: "명동 관광특구" }, "seoul:성수카페거리": { name: "성수", seoul_area: "성수카페거리" },
+  "park:everland": { name: "에버랜드", park: "everland" }, "park:lotteworld": { name: "롯데월드", park: "lotteworld" }, "park:usj": { name: "유니버설 스튜디오 재팬", park: "usj" } };
+async function placeList(env) {
+  const m = JSON.parse((await env.KV.get("places")) || "{}"), out = {};
+  for (const [k, v] of Object.entries(SEED_PLACES)) if (!v.seoul_area || SEOUL_AREAS.includes(v.seoul_area)) out[k] = { ...v, n: m[k]?.n || 0, seed: true };
+  for (const [k, v] of Object.entries(m)) if (!out[k] && v.n >= PAGE_MIN_SEARCHES && (v.days || []).length >= PAGE_MIN_DAYS) out[k] = v;
+  return Object.entries(out).sort((a, b) => (b[1].seed ? 1 : 0) - (a[1].seed ? 1 : 0) || b[1].n - a[1].n).slice(0, PAGE_MAX).map(([key, v]) => ({ key, ...v }));
+}
+// 30분마다 페이지가 있는 장소의 실측값을 하루 한 묶음으로 기록한다(내부 분석·페이지 표시용).
+async function recordHistory(env) {
+  const list = (await placeList(env)).slice(0, 16), day = kstDay(), hhmm = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);
+  const hist = JSON.parse((await env.KV.get("hist:" + day)) || "{}");
+  await Promise.all(list.map(async pl => {
+    try {
+      let row = null;
+      if (pl.seoul_area) { const c = (await srcSeoul(env, pl.seoul_area))[0]; if (c) row = { t: hhmm, level: c.crowd, min: c.min, max: c.max }; }
+      else if (pl.park) { const k = (await srcPark(pl.park, ""))[0]; if (k) row = { t: hhmm, avg: k.avg ?? null, open: k.open || 0, over60: k.over60 || 0 }; }
+      if (row) (hist[pl.name] ||= []).push(row);
+    } catch (e) { console.log("history", pl.name, e?.message); }
+  }));
+  await env.KV.put("hist:" + day, JSON.stringify(hist), { expirationTtl: 400 * 86400 });
+}
+
 const AI_CAP = 300, WEB_CAP = 30, IP_CAP = 40;
 // 사고·재난 검색어는 AI가 요약하지 않고 공식 안내로 연결한다.
 const RISK = /화재|불났|불이 ?났|폭발|붕괴|지진|쓰나미|해일|홍수|침수|산사태|산불|태풍|압사|참사|사고|테러|총격|칼부림|대피|재난|실종|사망|공습|폭격|전쟁|미사일|경보|폭동/;
@@ -224,7 +250,7 @@ async function srcSeoul(env, area) {
   const d = await getJSON(`http://openapi.seoul.go.kr:8088/${env.SEOUL_KEY}/json/citydata_ppltn/1/5/${encodeURIComponent(area)}`);
   const r = (d["SeoulRtd.citydata_ppltn"] || [])[0];
   if (!r) return [];
-  return [{ src: "서울시 실시간 인파", title: `${area} 혼잡도 '${r.AREA_CONGEST_LVL}' (추정 ${r.AREA_PPLTN_MIN}~${r.AREA_PPLTN_MAX}명)`,
+  return [{ src: "서울시 실시간 인파", title: `${area} 혼잡도 '${r.AREA_CONGEST_LVL}' (추정 ${r.AREA_PPLTN_MIN}~${r.AREA_PPLTN_MAX}명)`, min: +r.AREA_PPLTN_MIN || 0, max: +r.AREA_PPLTN_MAX || 0,
     text: r.AREA_CONGEST_MSG + ((r.FCST_PPLTN || []).length ? " 앞으로 예측: " + r.FCST_PPLTN.slice(0, 4).map(f => `${(f.FCST_TIME || "").slice(11, 16)} ${f.FCST_CONGEST_LVL}`).join(", ") : ""), crowd: r.AREA_CONGEST_LVL, url: "https://data.seoul.go.kr/SeoulRtd/", time: new Date(r.PPLTN_TIME.replace(" ", "T") + ":00+09:00").toISOString(), official: true }];
 }
 
@@ -525,6 +551,14 @@ async function build(q, env, quick, who) {
   // 검색당 사용량 기록(하루 단위): 건수와 토큰 수. /api/health의 usage로 본다.
   const u2 = await usageGet(env).catch(() => use);
   for (const k of Object.keys(add)) u2[k] = (u2[k] || 0) + add[k];
+  // 실측 데이터가 있는 장소의 검색 횟수를 센다(고정 페이지 자동 생성 기준).
+  const pkey = p.found && !notice ? ((got.seoul || [])[0] && p.seoul_area ? "seoul:" + p.seoul_area : (got.park || [])[0] && PARKS[p.park] && !p.ride_query ? "park:" + p.park : "") : "";
+  if (pkey && /^[0-9A-Za-z가-힣 ·\-]{2,30}$/.test(p.place_ko || "")) {
+    const m = JSON.parse((await env.KV.get("places").catch(() => null)) || "{}");
+    const e = (m[pkey] ||= { name: SEED_PLACES[pkey]?.name || p.place_ko, seoul_area: p.seoul_area || undefined, park: p.seoul_area ? undefined : p.park, n: 0, days: [] });
+    e.n++; e.last = new Date().toISOString(); if (!e.days.includes(kstDay())) e.days = [...e.days, kstDay()].slice(-7);
+    await env.KV.put("places", JSON.stringify(m)).catch(() => {});
+  }
   await Promise.all([env.KV.put("use:" + kstDay(), JSON.stringify(u2), { expirationTtl: 40 * 86400 }),
     aiOn ? env.KV.put(ipKey, String(ipN + 1), { expirationTtl: 86400 }) : null]).catch(() => {});
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
@@ -565,6 +599,7 @@ async function healthCheck(env) {
 export default {
   async scheduled(ev, env, ctx) {
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
+    else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
@@ -584,6 +619,12 @@ export default {
       if (post && origin && !ALLOWED_ORIGINS.includes(origin) && origin !== url.origin) return json({ error: "not allowed" }, 403, cors);
       try { return await reportsApi(req, url, env, cors); }
       catch (e) { console.log("reports error", e?.message); return json({ error: "잠시 후 다시 시도해 주세요." }, 502, cors); }
+    }
+    if (url.pathname === "/api/places") return json({ places: (await placeList(env)).map(x => ({ name: x.name, n: x.n, kind: x.seoul_area ? "seoul" : "park" })) }, 200, { ...cors, "cache-control": "public, max-age=300" });
+    if (url.pathname === "/api/history") {
+      const name = url.searchParams.get("place") || "", d0 = kstDay(), d1 = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10);
+      const [a, b] = await Promise.all([env.KV.get("hist:" + d0), env.KV.get("hist:" + d1)]);
+      return json({ place: name, today: { day: d0, rows: (JSON.parse(a || "{}")[name] || []) }, yesterday: { day: d1, rows: (JSON.parse(b || "{}")[name] || []) } }, 200, cors);
     }
     if (url.pathname !== "/api/now") return json({ error: "not found" }, 404, cors);
     const q = (url.searchParams.get("q") || "").trim().replace(/\s+/g, " ").slice(0, 60);
