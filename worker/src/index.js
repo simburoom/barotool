@@ -44,6 +44,23 @@ const NOTICE = abroad => ({ text: "사고·재난 상황은 공식 안내가 가
 // 인파·안전은 AI가 판정하지 않는다. 이런 표현이 섞인 문장은 내보내지 않는다.
 const JUDGE = /한산|한적|여유로|붐비|북적|혼잡|사람이? ?(많|적|없)|인파가? ?(많|적|없|몰)|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// KV 무료 한도(쓰기 하루 1,000회) 보호: 쓰기가 실패해도 기능은 계속 돌고, 한도 오류가 나면 10분 동안 쓰기만 건너뛴다.
+let kvOff = 0;
+function guardKV(env) {
+  if (!env.KV || env.KV._g) return env;
+  const kv = env.KV, g = {
+    _g: 1, get: (...a) => kv.get(...a), list: (...a) => kv.list(...a), delete: (...a) => kv.delete(...a).catch(() => {}),
+    put: async (...a) => {
+      if (Date.now() < kvOff) return;
+      try { await kv.put(...a); } catch (e) { if (/limit|quota|exceed|429/i.test(String(e?.message))) kvOff = Date.now() + 600e3; console.log("kv put skip", a[0], String(e?.message).slice(0, 120)); }
+    },
+  };
+  return new Proxy(env, { get: (o, k) => (k === "KV" ? g : o[k]) });
+}
+// 잠깐 쓰는 값은 KV 대신 Cache API(무료·무제한, 지역 서버별 보관)에 둔다.
+const ccKey = k => new Request("https://now-cache.barotool.kr/c/" + encodeURIComponent(k));
+async function ccGet(k) { try { const r = await caches.default.match(ccKey(k)); return r ? await r.json() : null; } catch { return null; } }
+async function ccPut(k, v, ttl) { try { await caches.default.put(ccKey(k), new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + ttl } })); } catch {} }
 async function usageGet(env) { return JSON.parse((await env.KV.get("use:" + kstDay())) || '{"full":0,"ai":0,"web":0,"in":0,"out":0,"limited":0}'); }
 
 const GEOGI = "jigeumgeogi.kr"; // 새 이름 '지금거기' 주소. 화면 파일은 barotool.kr/now/ 것을 그대로 받아 주소·이름만 바꿔 내보낸다(파일을 한 곳에서만 관리).
@@ -119,6 +136,8 @@ const PlaceSchema = z.object({
   subway_station: z.string(),
   bus_stop: z.string(),
   ride_query: z.string(),
+  road: z.string(),
+  road_local: z.boolean(),
   abroad: z.boolean(),
   intent: z.enum(["지금 가는 중이거나 곧 갈 예정", "여행 준비", "현지 체류 중", "안부·뉴스 확인", "기타"]),
   focus: z.string(),
@@ -136,6 +155,8 @@ const PARSE_SYSTEM = `너는 '지금 현장' 검색의 장소 해석기다. 사�
 - subway_station: 검색어가 서울·수도권 지하철역이거나 역 바로 앞 장소면 역 이름('역' 글자 제외, 예: 강남, 홍대입구, 서울), 아니면 빈 문자열.
 - bus_stop: 검색어가 서울 시내 버스정류장을 가리키거나 버스(몇 번 버스, 버스 언제 와 등)를 묻는 경우 그 정류장 이름(예: '강남역 버스'→강남역, '광화문 정류장'→광화문), 아니면 빈 문자열.
 - ride_query: 검색어가 특정 놀이기구면 그 영어 이름(예: 티익스프레스→T Express), 아니면 빈 문자열.
+- road: 검색어가 한국의 도로 자체를 가리키면(예: 동부간선도로, 아차산로, 북부간선도로, 올림픽대로, 경부고속도로, 강변북로) 그 도로의 공식 이름만(동네 이름 제외, 띄어쓰기 없이. 예: '하계동 동부간선도로'→동부간선도로). 도로가 아니면 빈 문자열. 도로 검색이면 lat/lon은 함께 적힌 동네(예: 하계동)의 좌표, 동네가 없으면 그 도로 가운데쯤의 좌표.
+- road_local: 도로와 함께 특정 동네·구간이 적혀 있으면 true(예: '하계동 동부간선도로'), 도로 이름만이면 false.
 - abroad: 한국 밖이면 true.
 - intent: 한국에 사는 사람이 이 검색어를 왜 지금 검색했을지 가장 그럴듯한 이유. 해외 도시·관광지는 보통 '여행 준비'(곧 떠나거나 여행 중 일정 확인), 국내 놀이공원·번화가·역은 '지금 가는 중이거나 곧 갈 예정', 분쟁·재난 지역은 '안부·뉴스 확인'.
 - focus: 이 사람이 가장 알고 싶을 한 가지를 한국어 한 구절로(예: '티익스프레스 줄이 얼마나 긴지', '비가 오는지와 옷차림', '지금 사람이 많은지', '지금 안전한지').
@@ -450,7 +471,7 @@ async function srcBus(env, stop) {
 async function srcSeoulRoads(env, area) {
   if (!env.SEOUL_KEY || !area) return null;
   const ck = "sroads:" + area;
-  const hit = await env.KV.get(ck, "json").catch(() => null);
+  const hit = await ccGet(ck);
   if (hit) return hit.roads?.length ? hit : null;
   const res = await fetch(`http://openapi.seoul.go.kr:8088/${env.SEOUL_KEY}/json/citydata/1/5/${encodeURIComponent(area)}`, { signal: AbortSignal.timeout(4500) });
   const d = await res.json();
@@ -474,46 +495,96 @@ async function srcSeoulRoads(env, area) {
   const out = { roads, time: m ? new Date(`${m[1]}T${m[2]}:00+09:00`).toISOString() : new Date().toISOString(), source: "서울시 실시간 도시데이터", area,
     overall: avgd.ROAD_TRAFFIC_IDX ? { state: String(avgd.ROAD_TRAFFIC_IDX), spd: +avgd.ROAD_TRAFFIC_SPD || null, msg: String(avgd.ROAD_MSG || "").slice(0, 200) } : null,
     note: "서울시가 발표한 구간별 속도와 소통 등급 그대로예요." };
-  await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
+  await ccPut(ck, out, 600);
   if (!roads.length) await env.KV.put("sroads_last", JSON.stringify({ at: new Date().toISOString(), area, head: JSON.stringify(d).slice(0, 400), keys: Object.keys(c).slice(0, 40) }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return roads.length ? out : null;
 }
 
-// 장소 반경 약 1.2km 안의 도로 구간 속도를 도로명별로 묶는다. 월 1,000건 한도라 10분 공용 보관 + 하루 상한을 둔다.
+// 국가교통정보센터(ITS) 공개 자료. 월 1,000건 한도라 결과는 Cache API에 보관하고 하루 상한을 둔다.
 const ITS_DAY_CAP = 30;
-async function srcRoads(env, p) {
-  // ITS 서버가 해외 IP(Cloudflare·GitHub)에서 오는 요청에 응답하지 않아 꺼 둔다(12-10 확인: 시간 초과). 국내 경유 경로가 생기면 ITS_ON=1.
-  if (env.ITS_ON !== "1" || !env.ITS_KEY || p.abroad || (!p.lat && !p.lon)) return null;
-  const ck = `roads:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
-  const hit = await env.KV.get(ck, "json").catch(() => null);
-  if (hit) return hit.roads?.length ? hit : null;
+// 같은 키로 동시에 부르면 응답이 멈춰서 한 번에 하나씩 차례로 부른다.
+let itsChain = Promise.resolve();
+function itsCall(...a) { const run = itsChain.then(() => itsCall1(...a)); itsChain = run.catch(() => {}); return run; }
+async function itsCall1(env, path, q, ms = 7000, cap = ITS_DAY_CAP) {
+  if (env.ITS_ON === "0" || !env.ITS_KEY) return null;
   const dk = "its:" + kstDay(), n = +(await env.KV.get(dk).catch(() => 0)) || 0;
-  if (n >= ITS_DAY_CAP) return null;
-  await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 }).catch(() => {});
-  const d = 0.012, q = `apiKey=${encodeURIComponent(env.ITS_KEY)}&type=all&drcType=all&minX=${(p.lon - d * 1.25).toFixed(6)}&maxX=${(p.lon + d * 1.25).toFixed(6)}&minY=${(p.lat - d).toFixed(6)}&maxY=${(p.lat + d).toFixed(6)}&getType=json`;
-  let r;
-  try { r = await getJSON("https://openapi.its.go.kr:9443/trafficInfo?" + q, {}, 6000); }
-  catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }).catch(() => {}); throw e; }
-  const items = r?.body?.items || r?.response?.body?.items || [];
-  const by = {};
-  let at = "";
-  for (const x of Array.isArray(items) ? items : []) {
-    const name = (x.roadName || "").trim(), v = +x.speed;
-    if (!name || !(v > 0)) continue;
-    (by[name] ||= []).push(v);
-    if ((x.createdDate || "") > at) at = x.createdDate;
-  }
-  // 일반도로 기준(서울시 교통정보와 같은 구분): 15km/h 미만 정체, 25km/h 미만 서행, 그 이상 원활.
-  const state = v => (v < 15 ? "정체" : v < 25 ? "서행" : "원활");
-  const roads = Object.entries(by).filter(([, a]) => a.length >= 2).map(([name, a]) => {
-    const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length), min = Math.round(Math.min(...a));
-    return { name, avg, min, links: a.length, state: state(avg) };
-  }).sort((a, b) => b.links - a.links).slice(0, 6);
-  const time = /^\d{14}$/.test(at) ? new Date(`${at.slice(0, 4)}-${at.slice(4, 6)}-${at.slice(6, 8)}T${at.slice(8, 10)}:${at.slice(10, 12)}:00+09:00`).toISOString() : new Date().toISOString();
-  const out = { roads, time, source: "국가교통정보센터(ITS)", raw: roads.length ? undefined : JSON.stringify(r).slice(0, 200) };
-  await env.KV.put(ck, JSON.stringify(out), { expirationTtl: 600 }).catch(() => {});
-  await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), roads: roads.length, head: JSON.stringify(r).slice(0, 300) }), { expirationTtl: 7 * 86400 }).catch(() => {});
+  if (n >= cap) return null;
+  await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 });
+  try {
+    const u = `https://openapi.its.go.kr:9443/${path}?apiKey=${encodeURIComponent(env.ITS_KEY)}&${q}&getType=json`;
+    const r = await getJSON(u, {}, ms).catch(() => getJSON(u, {}, ms)); // 가끔 응답이 멈춰서 한 번 더 시도
+    const items = r?.response?.data ?? r?.body?.items ?? r?.response?.body?.items ?? [];
+    return Array.isArray(items) ? items : items ? [items] : [];
+  } catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), path, error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }); throw e; }
+}
+const itsBox = (lon, lat, d) => `minX=${(lon - d * 1.25).toFixed(5)}&maxX=${(lon + d * 1.25).toFixed(5)}&minY=${(lat - d).toFixed(5)}&maxY=${(lat + d).toFixed(5)}`;
+const itsTime = at => (/^\d{14}$/.test(at) ? new Date(`${at.slice(0, 4)}-${at.slice(4, 6)}-${at.slice(6, 8)}T${at.slice(8, 10)}:${at.slice(10, 12)}:00+09:00`).toISOString() : new Date().toISOString());
+// 자동차 전용 도로는 서울시 교통정보 기준(30/50km/h), 일반 도로는 15/25km/h로 정체·서행·원활을 나눈다.
+const FAST_ROAD = /고속|간선도로|순환|올림픽대로|강변북로|자유로|노들로|언주로지하|분당수서|과천봉담|제2자유로|동부간선|서부간선/;
+const roadState = (v, fast) => (v < (fast ? 30 : 15) ? "정체" : v < (fast ? 50 : 25) ? "서행" : "원활");
+// 구간 길이(속도×통과 시간)로 가중한 평균 속도와 정체·서행·원활 비율.
+function roadStats(links, fast) {
+  let len = 0, sec = 0, min = 999; const part = { 정체: 0, 서행: 0, 원활: 0 }; let jam = 0;
+  for (const x of links) { const v = +x.speed, tt = +x.travelTime; if (!(v > 0)) continue; const L = tt > 0 ? v * tt / 3600 : 0.2, s = tt > 0 ? tt : 0.2 / v * 3600; len += L; sec += s; const st = roadState(v, fast); part[st] += L; if (st === "정체") jam++; if (v < min) min = v; }
+  if (!len) return null;
+  const avg = Math.round(len / sec * 3600), pct = k => Math.round(part[k] / len * 100);
+  return { avg, state: roadState(avg, fast), min: Math.round(min), km: Math.round(len * 10) / 10, jam, pct: { 정체: pct("정체"), 서행: pct("서행"), 원활: pct("원활") } };
+}
+// 장소 반경 약 1.5km 안의 도로를 도로명별로 묶는다(서울시 도시데이터가 없는 곳).
+async function srcRoads(env, p) {
+  if (p.abroad || (!p.lat && !p.lon)) return null;
+  const ck = `roads2:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+  const hit = await ccGet(ck);
+  if (hit) return hit.roads?.length ? hit : null;
+  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, 0.014), 7000, 18); // 도로 이름 검색 몫을 남겨 둔다
+  if (!items) return null;
+  const by = {}; let at = "";
+  for (const x of items) { const name = (x.roadName || "").trim(); if (!name || name === "-" || !(+x.speed > 0)) continue; (by[name] ||= []).push(x); if ((x.createdDate || "") > at) at = x.createdDate; }
+  const roads = Object.entries(by).filter(([, a]) => a.length >= 2).map(([name, a]) => { const s = roadStats(a, FAST_ROAD.test(name)); return s && { name, avg: s.avg, min: s.min, links: a.length, state: s.state }; }).filter(Boolean)
+    .sort((a, b) => /길$/.test(a.name) - /길$/.test(b.name) || b.links - a.links).slice(0, 7);
+  const out = { roads, time: itsTime(at), source: "국가교통정보센터", note: "국가교통정보센터가 공개한 구간별 속도예요." };
+  await ccPut(ck, out, 600);
   return roads.length ? out : null;
+}
+// 도로 이름 검색: 그 도로만 골라 전체 흐름(평균 속도, 정체·서행·원활 비율)을 낸다.
+const josa = (w, a, b) => { const c = (w || "").charCodeAt((w || "").length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b; };
+async function srcRoad(env, p) {
+  const name = (p.road || "").replace(/\s+/g, "");
+  if (!name || p.abroad || (!p.lat && !p.lon)) return null;
+  const d = p.road_local ? 0.03 : 0.045, ck = `road:${name}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}:${d}`;
+  const hit = await ccGet(ck);
+  if (hit) return hit.avg ? hit : null;
+  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, d), 12000);
+  if (!items) return null;
+  const nm = x => (x.roadName || "").replace(/\s+/g, "");
+  let links = items.filter(x => nm(x) === name);
+  if (!links.length) links = items.filter(x => nm(x).length > 2 && (nm(x).includes(name) || name.includes(nm(x))));
+  const fast = FAST_ROAD.test(name), s = links.length >= 2 ? roadStats(links, fast) : null;
+  if (!s) { await ccPut(ck, {}, 300); return null; }
+  const at = links.reduce((m, x) => ((x.createdDate || "") > m ? x.createdDate : m), "");
+  const head = s.state === "원활" ? `${name}${josa(name, "은", "는")} 지금 잘 빠져요. 평균 ${s.avg}km/h예요.${s.pct.정체 >= 10 ? ` 다만 전체의 ${s.pct.정체}%쯤은 막혀요.` : ""}`
+    : s.state === "서행" ? `${name}${josa(name, "은", "는")} 지금 차가 많아 천천히 가요. 평균 ${s.avg}km/h예요.${s.pct.정체 ? ` 전체의 ${s.pct.정체}%쯤이 막혀요.` : ""}`
+    : `${name}${josa(name, "은", "는")} 지금 막혀요. 평균 ${s.avg}km/h이고 전체의 ${s.pct.정체}%쯤이 정체예요.`;
+  const out = { name, ...s, links: links.length, fast, local: !!p.road_local, headline: head, time: itsTime(at), source: "국가교통정보센터" };
+  await ccPut(ck, out, 300);
+  return out;
+}
+// 도로 CCTV(고속도로·국도만 제공). 영상은 우리 서버를 거치지 않고 공식 주소를 그대로 재생한다.
+async function srcCctv(env, p) {
+  if (p.abroad || (!p.lat && !p.lon)) return null;
+  const road = (p.road || "").replace(/\s+/g, ""), d = road && !p.road_local ? 0.06 : 0.04, ck = `cctv:${road}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+  const hit = await ccGet(ck);
+  if (hit) return hit.cams?.length ? hit : null;
+  const items = await itsCall(env, "cctvInfo", "type=all&cctvType=4&" + itsBox(p.lon, p.lat, d));
+  if (!items) return null;
+  const dist = x => Math.hypot((+x.coordx - p.lon) * 0.8, +x.coordy - p.lat);
+  let cams = items.filter(x => /^https:\/\//.test(x.cctvurl || "") && x.cctvname);
+  const rk = road.replace(/고속도로$|도로$|선$/, "");
+  if (rk) cams = cams.filter(x => String(x.cctvname).replace(/\s+/g, "").includes(rk));
+  cams = cams.sort((a, b) => dist(a) - dist(b)).slice(0, 4).map(x => ({ name: String(x.cctvname).replace(/;$/, "").trim(), url: x.cctvurl, km: Math.round(dist(x) * 111 * 10) / 10 }));
+  const out = { cams, source: "국가교통정보센터" };
+  await ccPut(ck, out, 300);
+  return cams.length ? out : null;
 }
 
 async function srcPark(key, rideQuery) {
@@ -576,10 +647,10 @@ async function refreshThreads(env) {
 
 // ---------- 메인 ----------
 async function parsePlace(q, env, client, model) {
-  const key = new Request(`https://now-cache.barotool.kr/parse4?q=${encodeURIComponent(q.toLowerCase())}`);
+  const key = new Request(`https://now-cache.barotool.kr/parse5?q=${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit.json();
-  const kvKey = "parse4:" + q.toLowerCase();
+  const kvKey = "parse5:" + q.toLowerCase();
   const saved = await env.KV.get(kvKey, "json").catch(() => null);
   if (saved) return saved;
   const parsed = await client.messages.parse({
@@ -663,6 +734,17 @@ async function reportsApi(req, url, env, cors) {
   return json({ ok: true, reports: publicReports(list) }, 200, cors);
 }
 
+// 티켓·투어 바로가기(클릭 수 측정용). 제휴 가입 뒤 KLOOK_AID / MRT_AID 가 생기면 제휴 표시와 함께 붙인다.
+const GO = {
+  klook: (q, env) => `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}${env.KLOOK_AID ? "&aid=" + encodeURIComponent(env.KLOOK_AID) : ""}`,
+  mrt: (q, env) => `https://www.myrealtrip.com/search?q=${encodeURIComponent(q)}${env.MRT_AID ? "&mylink_id=" + encodeURIComponent(env.MRT_AID) : ""}`,
+};
+function ticketLinks(p, notice, env) {
+  if (!p.found || notice || p.road || !(p.park || p.abroad || p.kind === "event" || p.kind === "attraction")) return null;
+  const q = encodeURIComponent((p.place_ko || "").slice(0, 40));
+  const l = [{ name: "마이리얼트립", path: `/api/go?to=mrt&q=${q}` }, { name: "클룩", path: `/api/go?to=klook&q=${q}` }];
+  return { links: p.abroad ? l.reverse() : l, aff: !!(env.KLOOK_AID || env.MRT_AID) };
+}
 async function settle(jobs) {
   const keys = Object.keys(jobs), settled = await Promise.allSettled(Object.values(jobs));
   const got = {}, errors = [];
@@ -672,12 +754,14 @@ async function settle(jobs) {
 
 // ───── 미리 받아 두기 ─────
 // 자주 찾는 장소(placeList)의 날씨·인파·대기·사진을 10분마다 받아 KV 'warm' 한 키에 저장한다(AI·유튜브는 쓰지 않음).
-const WARM_MAX = 12, WARM_FRESH = 14 * 60e3;
+const WARM_MAX = 12, WARM_FRESH = 35 * 60e3, WARM_LIVE = 12 * 60e3; // 30분마다 받음. 인파·대기는 12분 안의 값만 쓴다.
 const warmKey = q => q.trim().toLowerCase().replace(/\s+/g, " ");
 async function warmGet(env, q) {
   const all = await env.KV.get("warm", "json").catch(() => null);
   const e = all?.[warmKey(q)];
-  return e && Date.now() - e.t < WARM_FRESH ? e : null;
+  if (!e || Date.now() - e.t > WARM_FRESH) return null;
+  if (Date.now() - e.t > WARM_LIVE) { delete e.seoul; delete e.park; }
+  return e;
 }
 async function warmPlaces(env) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 15000 });
@@ -710,15 +794,15 @@ async function build(q, env, quick, who, emit) {
   const notice = RISK.test(q) || p.ukraine_region ? NOTICE(!!p.abroad) : null;
   const crowdOut = c => (c ? { level: c.crowd, title: c.title, text: c.text, time: c.time, source: "서울시 실시간 도시데이터" } : null);
 
-  const photoJob = warm && "photo" in warm ? Promise.resolve(warm.photo) : srcPhoto(p).catch(() => null);
+  const photoJob = p.road ? Promise.resolve(null) : warm && "photo" in warm ? Promise.resolve(warm.photo) : srcPhoto(p).catch(() => null);
   const pre = (k, job) => (warm && warm[k] != null ? Promise.resolve(warm[k]) : job());
-  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubwayAll(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: p.seoul_area ? srcSeoulRoads(env, p.seoul_area) : srcRoads(env, p) };
+  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubwayAll(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: p.road ? Promise.resolve(null) : p.seoul_area ? srcSeoulRoads(env, p.seoul_area) : srcRoads(env, p), road: srcRoad(env, p), cctv: p.road ? srcCctv(env, p) : Promise.resolve(null) };
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
-    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
+    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: got.road?.headline || quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
       crowd: crowdOut(crowd),
-      alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
+      tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
       park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
 
@@ -738,7 +822,7 @@ async function build(q, env, quick, who, emit) {
   const newsCount = (got.gnews_ko || []).length + (got.gnews_local || []).length;
   let webNotes = "";
   // 하루 사용량 확인: 상한을 넘으면 AI 요약 없이 실측 정보와 원문 링크만 돌려준다.
-  const use = await usageGet(env), ipKey = `ipu:${kstDay()}:${who || "x"}`, ipN = +(await env.KV.get(ipKey)) || 0;
+  const use = await usageGet(env), ipKey = `ipu:${kstDay()}:${who || "x"}`, ipN = +(await ccGet(ipKey)) || 0;
   const aiOn = !notice && use.ai < AI_CAP && ipN < IP_CAP;
   const add = { full: 1, ai: 0, web: 0, in: 0, out: 0, limited: !notice && !aiOn ? 1 : 0 };
   const tok = u => { add.in += (u?.input_tokens || 0) + (u?.cache_read_input_tokens || 0) + (u?.cache_creation_input_tokens || 0); add.out += u?.output_tokens || 0; };
@@ -785,6 +869,7 @@ async function build(q, env, quick, who, emit) {
     w ? `비 판단: ${w.rain_text || (w.rain_soon ? w.rain_soon : "앞으로 3시간 비 소식 없음, 우산 필요 없음")}` : "",
     w?.tomorrow ? `내일 낮: ${w.tomorrow.min}~${w.tomorrow.max}°C, 하늘 ${w.tomorrow.code}, 낮 강수 합계 ${w.tomorrow.mm}mm, 옷차림 '${w.tomorrow.wear}'` : "",
     got.bus?.stops?.length ? "버스 정류장 실시간 도착(방금 조회): " + got.bus.stops.map(st => `${st.name}(${st.next} 방면) ` + st.arrivals.slice(0, 5).map(x => `${x.route}번 ${x.msg}`).join(", ")).join(" / ") : "",
+    got.road ? `검색한 도로 ${got.road.name}의 실시간 흐름(국가교통정보센터, 방금 조회): ${got.road.state}, 평균 ${got.road.avg}km/h, 길이 기준 정체 ${got.road.pct.정체}% 서행 ${got.road.pct.서행}% 원활 ${got.road.pct.원활}%, 가장 느린 구간 ${got.road.min}km/h` : "",
     got.roads?.roads?.length ? `주변 도로 실시간 속도(${got.roads.source}, 방금 조회)${got.roads.overall ? ` 전체 ${got.roads.overall.state} 평균 ${got.roads.overall.spd}km/h` : ""}: ` + got.roads.roads.map(x => `${x.name} 평균 ${x.avg}km/h(${x.state}${x.slow ? ", 막히는 구간 " + x.slow : ""})`).join(", ") : "",
     got.subway?.times ? `지하철 ${got.subway.station}역 첫차·막차(${got.subway.times.day} 시간표): ` + got.subway.times.rows.map(x => `${x.line} ${x.lastTo}행 막차 ${x.last}, 첫차 ${x.first}`).join(", ") : "",
     got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
@@ -809,6 +894,8 @@ async function build(q, env, quick, who, emit) {
       so.level = "기본 정보";
       so.tips = (so.tips || []).filter(t => t.label !== "인파" && t.label !== "안전" && !JUDGE.test(t.text));
       so.points = (so.points || []).filter(x => !JUDGE.test(x.text) && !/([3-9]|\d{2,})일 전|주 전|달 전|개월 전|작년|지난해/.test(x.text));
+      // 도로 검색: 머리말은 실제 속도로 만든 문장, 옷차림·우산은 뺀다. 속도 자료가 없으면 없다는 말 대신 소식만 남긴다.
+      if (p.road) { so.tips = so.tips.filter(t => t.label !== "옷차림" && t.label !== "우산"); if (got.road) so.headline = got.road.headline; else if (/자료|정보(는|가)? ?(지금 )?없|확인(이|할 수) ?(안|없)/.test(so.headline)) so.headline = `${p.road} 소식을 모았어요.`; }
       if (JUDGE.test(so.headline)) so.headline = quickAdvice(w) || `${p.place_ko} 지금 소식을 모았어요.`;
     }
   }
@@ -820,15 +907,19 @@ async function build(q, env, quick, who, emit) {
   if (pkey && /^[0-9A-Za-z가-힣 ·\-]{2,30}$/.test(p.place_ko || "")) {
     const m = JSON.parse((await env.KV.get("places").catch(() => null)) || "{}");
     const e = (m[pkey] ||= { name: SEED_PLACES[pkey]?.name || p.place_ko, seoul_area: p.seoul_area || undefined, park: p.seoul_area ? undefined : p.park, n: 0, days: [] });
-    e.n++; e.last = new Date().toISOString(); if (!e.days.includes(kstDay())) e.days = [...e.days, kstDay()].slice(-7);
-    await env.KV.put("places", JSON.stringify(m)).catch(() => {});
+    // KV 쓰기를 아끼려고 새 날짜가 아니면 4번에 1번만 4씩 더해 적는다(평균은 같음).
+    const newDay = !e.days.includes(kstDay()), hit = newDay || e.n < 5 || Math.random() < 0.25;
+    if (hit) {
+      e.n += newDay || e.n < 5 ? 1 : 4; e.last = new Date().toISOString(); if (newDay) e.days = [...e.days, kstDay()].slice(-7);
+      await env.KV.put("places", JSON.stringify(m)).catch(() => {});
+    }
   }
   await Promise.all([env.KV.put("use:" + kstDay(), JSON.stringify(u2), { expirationTtl: 40 * 86400 }),
-    aiOn ? env.KV.put(ipKey, String(ipN + 1), { expirationTtl: 86400 }) : null]).catch(() => {});
+    aiOn ? ccPut(ipKey, ipN + 1, 86400) : null]).catch(() => {});
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
-    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
-    alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
+    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: got.road?.headline || quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
+    tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
     crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: outItems(so),
   };
@@ -856,18 +947,21 @@ async function healthCheck(env) {
   const prev = JSON.parse((await env.KV.get("health")) || "{}");
   out.failing_since = out.ok ? null : (prev.failing_since || out.at);
   out.last_source_errors = JSON.parse((await env.KV.get("last_source_errors")) || "null");
-  await env.KV.put("health", JSON.stringify(out));
+  // 상태가 바뀌었거나 1시간이 지났을 때만 적는다.
+  if (prev.ok !== out.ok || !prev.at || Date.now() - Date.parse(prev.at) > 55 * 60e3) await env.KV.put("health", JSON.stringify(out));
   return out;
 }
 
 export default {
   async scheduled(ev, env, ctx) {
+    env = guardKV(env);
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
     else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
-    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
+    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
+    env = guardKV(env);
     const url = new URL(req.url);
     const host = url.hostname, test = host.endsWith(".workers.dev") || host === "localhost" || host === "127.0.0.1";
     if (host !== GEOGI && !test) return Response.redirect(`https://${GEOGI}${url.pathname}${url.search}`, 301);
@@ -879,6 +973,14 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
+    if (url.pathname === "/api/go") {
+      const to = url.searchParams.get("to"), gq = (url.searchParams.get("q") || "").slice(0, 40);
+      if (!GO[to] || !gq) return json({ error: "bad request" }, 400, cors);
+      // 클릭 수 기록(하루 단위, 어디로·어떤 검색어). 사람 정보는 남기지 않는다.
+      ctx.waitUntil((async () => { const k = "clk:" + kstDay(), m = (await env.KV.get(k, "json").catch(() => null)) || {}; m[to] = (m[to] || 0) + 1; const qs = (m.q ||= {}); if (Object.keys(qs).length < 40 || qs[gq]) qs[gq] = (qs[gq] || 0) + 1; await env.KV.put(k, JSON.stringify(m), { expirationTtl: 90 * 86400 }); })());
+      return new Response(null, { status: 302, headers: { location: GO[to](gq, env), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    }
+    if (url.pathname === "/api/clicks") { const days = {}; for (let i = 0; i < 31; i++) { const d = new Date(Date.now() + 9 * 3600e3 - i * 86400e3).toISOString().slice(0, 10), v = await env.KV.get("clk:" + d, "json").catch(() => null); if (v) days[d] = v; } return json({ days }, 200, cors); }
     if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);

@@ -57,8 +57,20 @@ function SKYK(c){c=String(c||'').replace(/_(day|night|polartwilight)$/,'');const
 function wxLine(w){if(!w)return'';const t=w.tomorrow;
   return `<p class="note">현지 ${E(w.local_time)} · ${Math.round(w.temp)}°${Math.round(w.feels)!==Math.round(w.temp)?` (체감 ${Math.round(w.feels)}°)`:''} ${E(SKYK(w.code))}${t?` · 내일 낮 ${Math.round(t.min)}~${Math.round(t.max)}° ${E(SKYK(t.code))}`:''}</p>`}
 function hm(t){const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}
+const RCOL={정체:'#c53030',서행:'#b7791f',원활:'#2f855a'};
+function roadBlock(r){if(!r||!r.avg)return'';const p=r.pct||{};
+  return `<div style="display:flex;align-items:baseline;gap:10px;margin:2px 0 8px"><span style="font-size:30px;font-weight:800;color:${RCOL[r.state]||'#333'}">${E(r.state)}</span><span style="font-size:17px;font-weight:700">평균 ${r.avg}km/h</span></div><div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eef0f4">${['정체','서행','원활'].map(k=>p[k]?`<div style="width:${p[k]}%;background:${RCOL[k]}"></div>`:'').join('')}</div><p style="margin:6px 0 2px;font-size:14px">${['정체','서행','원활'].map(k=>`<b style="color:${RCOL[k]}">${k}</b> ${p[k]||0}%`).join(' · ')}</p><p class="note">가장 느린 구간 ${r.min}km/h · ${r.local?'검색한 동네 주변 ':''}약 ${r.km}km 구간 · ${hm(r.time)} 기준 · ${E(r.source)} 공개 속도 그대로예요.</p>`}
+function cctvCard(c){if(!c||!c.cams||!c.cams.length)return'';
+  return `<div class="card"><h2>도로 CCTV 지금</h2><div class="links">${c.cams.map(x=>`<button type="button" class="cam" data-u="${E(x.url)}" style="width:auto;margin:0 6px 6px 0;padding:8px 12px;font-size:14px">▶ ${E(x.name)}</button>`).join('')}</div><div class="camv"></div><p class="note">${E(c.source)} 제공 실시간 영상 · 이름을 누르면 재생돼요</p></div>`}
+function camPlay(b){const box=b.closest('.card').querySelector('.camv'),u=b.dataset.u;
+  box.innerHTML='<video controls autoplay muted playsinline style="width:100%;border-radius:10px;background:#000;margin-top:6px;aspect-ratio:16/9"></video>';const v=box.firstChild;
+  if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=u;return}
+  const go=()=>{if(!window.Hls||!Hls.isSupported()){box.innerHTML=`<p class="note"><a href="${E(u)}" target="_blank" rel="noopener">새 창에서 영상 열기</a></p>`;return}const h=new Hls();h.loadSource(u);h.attachMedia(v)};
+  if(window.Hls)go();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';s.onload=go;s.onerror=go;document.head.appendChild(s)}}
+function ticketCard(a){const t=a.tickets;if(!t||!t.links||!t.links.length||!API)return'';
+  return `<div class="card"><h2>티켓·투어 알아보기</h2><div class="links">${t.links.map(l=>`<a href="${E(API+l.path)}" target="_blank" rel="noopener${t.aff?' sponsored':''}">${E(l.name)}에서 보기</a>`).join('')}</div>${t.aff?'<p class="note">제휴 링크예요. 예매하면 지금거기가 수수료를 받을 수 있어요.</p>':''}</div>`}
 function factCards(a){
-  let h='';
+  let h=cctvCard(a.cctv);
   const cr=a.crowd;
   if(cr&&cr.title)h+=`<div class="card"><h2>실시간 인파</h2><p style="font-size:17px;font-weight:700;margin:4px 0">${E(cr.title)}</p><p style="margin:4px 0">${E((cr.text||'').split(' 앞으로 예측')[0])}</p><p class="note">${E(cr.source||'서울시 실시간 도시데이터')}${cr.time?' · '+hm(cr.time)+' 기준':''} · 서울시가 발표한 수치 그대로예요.</p>${alBtn(a,cr.level&&cr.level!=='여유','혼잡 단계가 내려가면 알려줘')}</div>`;
   const pk=a.park;
@@ -96,15 +108,15 @@ function aiCard(st){
     if(st.loading)h+=`<p class="note" style="margin-top:8px">관련 보도 원문을 찾는 중…</p>`;
   }else if(s){
     const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
-    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(s.headline)}</p>`;
+    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(s.headline)}</p>`+roadBlock(base.road||q&&q.road);
     h+=(s.tips||[]).map(t=>`<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f4"><div style="flex:0 0 auto;font-size:20px">${TIP[t.label]||'•'}</div><div><b>${E(t.label)}</b><br>${E(t.text)}</div></div>`).join('');
     if((s.points||[]).length)h+=`<ul style="padding-left:18px;margin:10px 0 4px;color:#3a4252;font-size:14px">${s.points.map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('')}</ul>`;
   }else{
-    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(base.advice||'')}</p>`;
+    h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(base.advice||'')}</p>`+roadBlock(base.road);
     if(st.loading)h+=`<p class="note" style="margin-top:8px">${st.part?'아래 소식을 바탕으로 정리하는 중…':'방금 올라온 소식과 영상을 더 찾는 중…'}</p>`;
   }
   h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
-  h+=factCards(q||a||{});
+  h+=factCards(q||a||{})+ticketCard(base);
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
   // 사진·영상이 달린 스레드 글은 스레드 공식 임베드로 원문 그대로 보여 준다(복제하지 않음).
@@ -164,7 +176,7 @@ async function alertOn(b){
   }catch(e){b.textContent='알림을 걸지 못했어요. 잠시 후 다시 눌러 주세요'}
 }
 function go(q){$('#q').value=q;history.replaceState(null,'',(window.NOW_Q?'/now/':'')+'?q='+encodeURIComponent(q));ai(q);render(q)}
-favDraw();$('#out').addEventListener('click',e=>{const al=e.target.closest('.al');if(al&&!al.disabled){alertOn(al);return}const b=e.target.closest('.fav');if(b){favToggle(b.dataset.q);render($('#q').value.trim())}});
+favDraw();$('#out').addEventListener('click',e=>{const cam=e.target.closest('.cam');if(cam){camPlay(cam);return}const al=e.target.closest('.al');if(al&&!al.disabled){alertOn(al);return}const b=e.target.closest('.fav');if(b){favToggle(b.dataset.q);render($('#q').value.trim())}});
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
 fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=(d.events||[]).slice(0,4).concat(d.places).slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');
