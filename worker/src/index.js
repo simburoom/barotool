@@ -288,12 +288,16 @@ async function srcBus(env, stop) {
   const stops = await Promise.all(found.slice(0, 4).map(async st => {
     const list = await busCall(env, "getStationByUid", "arsId=" + st.arsId).catch(() => []);
     const clean = m => (m || "").replace(/\[.*?\]/g, "").trim();
-    const arr = list.map(x => ({ route: x.rtNm, toward: x.adirection || "", next: x.nxtStn || "", msg: clean(x.arrmsg1), msg2: clean(x.arrmsg2) }))
-      .filter(x => x.route && x.msg && !/운행종료|출발대기/.test(x.msg));
-    return { name: st.stNm, id: st.arsId, next: arr[0]?.next || "", n: arr.length, arrivals: arr.slice(0, 8) };
+    // 첫차·막차 시각: 응답의 firstTm/lastTm(HHMM 또는 YYYYMMDDHHMMSS)을 HH:MM으로.
+    const hm = v => { const d = String(v || "").replace(/\D/g, ""); const t = d.length >= 12 ? d.slice(8, 12) : d.length === 4 ? d : ""; return t ? t.slice(0, 2) + ":" + t.slice(2) : ""; };
+    const all = list.map(x => ({ route: x.rtNm, toward: x.adirection || "", next: x.nxtStn || "", msg: clean(x.arrmsg1), msg2: clean(x.arrmsg2), first: hm(x.firstTm), last: hm(x.lastTm) }))
+      .filter(x => x.route && x.msg);
+    const arr = all.filter(x => !/운행종료|출발대기/.test(x.msg));
+    const ended = all.filter(x => /운행종료/.test(x.msg)).map(x => ({ route: x.route, toward: x.toward, first: x.first, last: x.last }));
+    return { name: st.stNm, id: st.arsId, next: arr[0]?.next || all[0]?.next || "", n: arr.length, arrivals: arr.slice(0, 8), ended: ended.slice(0, 8) };
   }));
-  // 도착 노선이 많은 정류장을 먼저 보여 준다(같으면 이름이 정확히 맞는 곳 순서 유지).
-  const ok = stops.filter(x => x.arrivals.length).sort((a, b) => b.n - a.n).slice(0, 2);
+  // 도착 노선이 많은 정류장을 먼저 보여 준다(같으면 이름이 정확히 맞는 곳 순서 유지). 운행이 끝난 시간에도 첫차 안내를 위해 남긴다.
+  const ok = stops.filter(x => x.arrivals.length || x.ended.length).sort((a, b) => b.n - a.n).slice(0, 2);
   return ok.length ? { stops: ok } : null;
 }
 
