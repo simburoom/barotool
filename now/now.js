@@ -145,9 +145,16 @@ function render(q){
 }
 function alBtn(a,ok,label){const al=a.alert;if(!al||!ok||!API)return'';return`<button type="button" class="al" data-kind="${E(al.kind)}" data-key="${E(al.key)}" data-name="${E((a.place&&a.place.ko)||al.key)}" style="width:auto;margin:8px 0 0;padding:8px 14px;font-size:14px;background:#fff;color:#0f5132;border:1px solid #0f5132;border-radius:999px;cursor:pointer">🔔 ${label}</button>`}
 function u8(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+function alGuide(b){
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),home=navigator.standalone||matchMedia('(display-mode: standalone)').matches,inapp=/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  if(!ios||home){b.textContent=ios?'iOS 16.4 이상으로 업데이트하면 알림을 받을 수 있어요':'이 브라우저에서는 알림을 받을 수 없어요';return}
+  if(b.nextElementSibling&&b.nextElementSibling.classList.contains('alg'))return;
+  const sh='<svg width="16" height="18" viewBox="0 0 16 18" style="vertical-align:-3px" fill="none" stroke="#0a84ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V1.5M4.8 4.2 8 1.2l3.2 3M3.5 7.5h-1a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1"/></svg>';
+  b.insertAdjacentHTML('afterend',`<div class="alg" style="margin-top:10px;padding:12px 14px;background:#f1f6ff;border-radius:12px;font-size:14px;line-height:1.7"><b>아이폰은 홈 화면에 추가하면 알림을 받을 수 있어요</b><br>${inapp?'0. 오른쪽 아래 메뉴에서 <b>Safari로 열기</b>를 먼저 눌러 주세요<br>':''}1. 화면 아래 가운데 공유 버튼 ${sh} 누르기<br>2. 목록을 내려 <b>홈 화면에 추가</b> 누르기<br>3. 홈 화면에 생긴 아이콘으로 열고 🔔 다시 누르기</div>`);
+}
 async function alertOn(b){
   try{
-    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.textContent='홈 화면에 추가한 뒤 열면 알림을 받을 수 있어요';return}
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){alGuide(b);return}
     if(await Notification.requestPermission()!=='granted'){b.textContent='브라우저 알림 권한을 켜면 받을 수 있어요';return}
     b.textContent='알림 거는 중…';
     const reg=await navigator.serviceWorker.ready,k=await(await fetch(API+'/api/push/key')).json();
