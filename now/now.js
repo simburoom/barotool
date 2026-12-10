@@ -80,7 +80,7 @@ function aiCard(st){
     return '<div class="card" id="ai"><p class="note">잠시 후 다시 검색해 주세요.</p></div>';
   }
   const name=E(base.place&&base.place.ko||base.query);
-  const s=a&&!a.error&&a.summary||null,it=a&&a.items||[];
+  const s=a&&!a.error&&a.summary||null,it=a&&!a.error&&a.items||st.part&&st.part.items||[];
   const vid=it.filter(x=>x.thumb&&x.rel!==false),hv=vid.find(x=>x.live)||vid[0];
   const vidId=hv&&(hv.url.split('v=')[1]||'');
   const photo=hv?`<div class="hero" data-v="${E(vidId)}" style="position:relative;cursor:pointer;margin-bottom:4px"><img src="https://i.ytimg.com/vi/${E(vidId)}/${hv.live?'hqdefault_live':'hqdefault'}.jpg" alt="${name}" style="width:100%;aspect-ratio:16/9;max-height:240px;object-fit:cover;border-radius:10px;display:block;background:#dfe3ea"><span style="position:absolute;left:10px;top:10px;background:${hv.live?'#c53030':'#1d2433'};color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px">${hv.live?'● LIVE 지금 화면':ago(hv.time)+' 영상'}</span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:54px;height:54px;line-height:54px;text-align:center;font-size:22px">▶</span></div><p class="note" style="margin:4px 0 10px">${E(hv.title).slice(0,50)} · ${E(hv.site||'YouTube')}</p>`
@@ -97,7 +97,7 @@ function aiCard(st){
     if((s.points||[]).length)h+=`<ul style="padding-left:18px;margin:10px 0 4px;color:#3a4252;font-size:14px">${s.points.map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('')}</ul>`;
   }else{
     h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(base.advice||'')}</p>`;
-    if(st.loading)h+=`<p class="note" style="margin-top:8px">방금 올라온 소식과 영상을 더 찾는 중…</p>`;
+    if(st.loading)h+=`<p class="note" style="margin-top:8px">${st.part?'아래 소식을 바탕으로 정리하는 중…':'방금 올라온 소식과 영상을 더 찾는 중…'}</p>`;
   }
   h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
   h+=factCards(q||a||{});
@@ -115,7 +115,14 @@ function ai(q){
   if(!API||!q||AIRES[q])return;const st=AIRES[q]={loading:true};
   const u=API+'/api/now?q='+encodeURIComponent(q),done=()=>{if($('#q').value.trim()===q)render(q)};
   fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d}).catch(()=>{}).finally(done);
-  fetch(u).then(r=>r.json()).then(d=>{st.full=d}).catch(()=>{st.full={error:1}}).finally(()=>{st.loading=false;done()});
+  // 전체 결과는 줄 단위로 받는다: 먼저 모은 소식·영상, 이어서 AI 정리.
+  fetch(u+'&stream=1').then(async r=>{
+    if(!r.body||!/ndjson/.test(r.headers.get('content-type')||'')){st.full=await r.json();return}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+    const take=l=>{if(!l.trim())return;const o=JSON.parse(l);if(o.partial){st.part=o;done()}else st.full=o};
+    for(;;){const {value,done:end}=await rd.read();if(value)buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();ls.forEach(take);if(end){take(buf);break}}
+    if(!st.full)st.full={error:1};
+  }).catch(()=>{if(!st.full)st.full={error:1}}).finally(()=>{st.loading=false;done()});
 }
 function render(q){
   const out=$('#out');if(!q){out.innerHTML='';return}
