@@ -62,6 +62,7 @@ function factCards(a){
   const cr=a.crowd;
   if(cr&&cr.title)h+=`<div class="card"><h2>실시간 인파</h2><p style="font-size:17px;font-weight:700;margin:4px 0">${E(cr.title)}</p><p style="margin:4px 0">${E((cr.text||'').split(' 앞으로 예측')[0])}</p><p class="note">${E(cr.source||'서울시 실시간 도시데이터')}${cr.time?' · '+hm(cr.time)+' 기준':''} · 서울시가 발표한 수치 그대로예요.</p></div>`;
   const pk=a.park;
+  if(pk&&pk.open&&!pk.ride_hit){const lv=pk.avg<15?['g','줄이 짧은 편이에요']:pk.avg<35?['y','줄이 보통이에요']:['r','줄이 긴 편이에요'];h+=`<div class="card"><h2>공원 전체 지금</h2><p style="font-size:19px;font-weight:700;margin:4px 0"><span class="w ${lv[0]}">${lv[1]}</span></p><p style="margin:4px 0">평균 대기 ${pk.avg}분 · 운영 중 ${pk.open}곳${pk.over60?` · 60분 넘는 곳 ${pk.over60}곳`:''}</p><p class="note">놀이기구 대기시간으로 본 공원 전체 상황이에요 · 5분마다 갱신</p></div>`}
   if(pk&&pk.ride_hit)h+=`<div class="card"><h2>${E(pk.ride_hit.name)} 지금 대기</h2><div class="big">${pk.ride_hit.wait}분</div><p class="note">공원 평균 대기 ${pk.avg}분 · 5분마다 갱신</p></div>`;
   if(pk&&pk.rides&&pk.rides.length)h+=`<div class="card"><h2>지금 대기시간</h2><table>${pk.rides.slice(0,8).map(r=>`<tr><td>${E(r.name)}</td><td><span class="w ${wcls(r.wait)}">${r.wait}분</span></td></tr>`).join('')}</table><p class="note">평균 대기 ${pk.avg}분</p></div>`;
   const sb=a.subway;

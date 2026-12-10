@@ -78,6 +78,7 @@ const SummarySchema = z.object({
 
 const SUMMARY_SYSTEM = `너는 그 장소를 잘 아는 친구처럼, 검색한 사람이 지금 결정을 내릴 수 있게 한국어로 알려주는 '지금 현장' 안내자다. 말투는 친근한 해요체.
 검색한 사람은 한국에 사는 사람이다. 주어진 '검색 의도'와 '가장 궁금한 것'을 먼저 생각하고, 숫자를 나열하지 말고 "그래서 어떻게 하면 되는지"로 답한다.
+- 검색한 사람이 알고 싶은 것은 개별 수치보다 '그 장소 전체가 지금 어떤가(지금 가도 되는지, 비 오는지, 줄이 어떤지)'다. 놀이공원은 특정 놀이기구를 검색한 경우가 아니면 공원 전체 상황(운영 여부, 평균 대기, 줄이 긴 곳이 몇 곳인지, 날씨)을 먼저 답하고 놀이기구별 대기는 보조로만 쓴다.
 - headline: 가장 궁금한 것에 대한 답을 한두 문장(70자 이내)으로. 예: "지금 오사카는 비 안 와요. 11도라 쌀쌀하니 얇은 겉옷 하나 챙기세요." / "티익스프레스 지금 95분 대기예요. 줄이 긴 편이라 다른 것부터 타는 게 나아요."
 - tips: 2~5개. 그 사람이 이어서 궁금해할 것을 골라 실용적으로 답한다. 숫자는 해석과 함께 쓴다(예: "체감 3도라 꽤 추워요, 패딩 입으세요").
   · 옷차림: 주어진 '옷차림 기준'과 체감온도·밤 최저기온을 바탕으로 무엇을 입을지. 해외 여행 준비면 오늘 밤과 내일도 함께.
@@ -283,7 +284,7 @@ async function srcPark(key, rideQuery) {
   const hit = rideQuery ? rides.find(r => norm(r.name).includes(norm(rideQuery)) || norm(rideQuery).includes(norm(r.name))) : null;
   const short = [...rides].filter(r => r.wait_time <= 20).slice(-5).map(r => `${r.name} ${r.wait_time}분`).join(", ");
   return [{ src: "대기시간", title: `${park.name} 평균 대기 ${avg}분 · ` + rides.slice(0, 6).map(r => `${r.name} ${r.wait_time}분`).join(", ") + (hit ? ` · 검색한 놀이기구 ${hit.name}: 지금 ${hit.wait_time}분 대기` : rideQuery ? " · 검색한 놀이기구는 지금 운영 중이 아님" : "") + (short ? ` · 줄 짧은 곳: ${short}` : ""),
-    ride_hit: hit ? { name: hit.name, wait: hit.wait_time } : null, avg,
+    ride_hit: hit ? { name: hit.name, wait: hit.wait_time } : null, avg, open: rides.length, over60: rides.filter(r => r.wait_time >= 60).length, name: park.name,
     url: "https://queue-times.com/", time: rides[0].last_updated, official: true, rides: rides.slice(0, 15).map(r => ({ name: r.name, wait: r.wait_time })) }];
 }
 
@@ -436,7 +437,7 @@ async function build(q, env, quick, who) {
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
     return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null,
       crowd: crowdOut(crowd),
-      park: park ? { title: park.title, avg: park.avg, ride_hit: park.ride_hit, rides: park.rides } : null };
+      park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
 
   const localQ = p.news_hl === "ko" ? koQ : (p.local_query || p.place_en || koQ);
@@ -529,7 +530,7 @@ async function build(q, env, quick, who) {
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
     query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null,
-    crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
+    crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: items.map((x, i) => ({ i, rel: !so?.relevant || so.relevant.includes(i), src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
       time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, media: x.media || undefined, rides: x.rides })),
   };
