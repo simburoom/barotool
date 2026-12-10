@@ -60,9 +60,9 @@ function hm(t){const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('ko-K
 function factCards(a){
   let h='';
   const cr=a.crowd;
-  if(cr&&cr.title)h+=`<div class="card"><h2>실시간 인파</h2><p style="font-size:17px;font-weight:700;margin:4px 0">${E(cr.title)}</p><p style="margin:4px 0">${E((cr.text||'').split(' 앞으로 예측')[0])}</p><p class="note">${E(cr.source||'서울시 실시간 도시데이터')}${cr.time?' · '+hm(cr.time)+' 기준':''} · 서울시가 발표한 수치 그대로예요.</p></div>`;
+  if(cr&&cr.title)h+=`<div class="card"><h2>실시간 인파</h2><p style="font-size:17px;font-weight:700;margin:4px 0">${E(cr.title)}</p><p style="margin:4px 0">${E((cr.text||'').split(' 앞으로 예측')[0])}</p><p class="note">${E(cr.source||'서울시 실시간 도시데이터')}${cr.time?' · '+hm(cr.time)+' 기준':''} · 서울시가 발표한 수치 그대로예요.</p>${alBtn(a,cr.level&&cr.level!=='여유','혼잡 단계가 내려가면 알려줘')}</div>`;
   const pk=a.park;
-  if(pk&&pk.open&&!pk.ride_hit){const lv=pk.avg<15?['g','줄이 짧은 편이에요']:pk.avg<35?['y','줄이 보통이에요']:['r','줄이 긴 편이에요'];h+=`<div class="card"><h2>공원 전체 지금</h2><p style="font-size:19px;font-weight:700;margin:4px 0"><span class="w ${lv[0]}">${lv[1]}</span></p><p style="margin:4px 0">평균 대기 ${pk.avg}분 · 운영 중 ${pk.open}곳${pk.over60?` · 60분 넘는 곳 ${pk.over60}곳`:''}</p><p class="note">놀이기구 대기시간으로 본 공원 전체 상황이에요 · 5분마다 갱신</p></div>`}
+  if(pk&&pk.open&&!pk.ride_hit){const lv=pk.avg<15?['g','줄이 짧은 편이에요']:pk.avg<35?['y','줄이 보통이에요']:['r','줄이 긴 편이에요'];h+=`<div class="card"><h2>공원 전체 지금</h2><p style="font-size:19px;font-weight:700;margin:4px 0"><span class="w ${lv[0]}">${lv[1]}</span></p><p style="margin:4px 0">평균 대기 ${pk.avg}분 · 운영 중 ${pk.open}곳${pk.over60?` · 60분 넘는 곳 ${pk.over60}곳`:''}</p><p class="note">놀이기구 대기시간으로 본 공원 전체 상황이에요 · 5분마다 갱신</p>${alBtn(a,pk.avg>10,'줄이 줄면 알려줘')}</div>`}
   if(pk&&pk.ride_hit)h+=`<div class="card"><h2>${E(pk.ride_hit.name)} 지금 대기</h2><div class="big">${pk.ride_hit.wait}분</div><p class="note">공원 평균 대기 ${pk.avg}분 · 5분마다 갱신</p></div>`;
   if(pk&&pk.rides&&pk.rides.length)h+=`<div class="card"><h2>지금 대기시간</h2><table>${pk.rides.slice(0,8).map(r=>`<tr><td>${E(r.name)}</td><td><span class="w ${wcls(r.wait)}">${r.wait}분</span></td></tr>`).join('')}</table><p class="note">평균 대기 ${pk.avg}분</p></div>`;
   const sb=a.subway;
@@ -143,8 +143,21 @@ function render(q){
   out.innerHTML=h;
   if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
+function alBtn(a,ok,label){const al=a.alert;if(!al||!ok||!API)return'';return`<button type="button" class="al" data-kind="${E(al.kind)}" data-key="${E(al.key)}" data-name="${E((a.place&&a.place.ko)||al.key)}" style="width:auto;margin:8px 0 0;padding:8px 14px;font-size:14px;background:#fff;color:#0f5132;border:1px solid #0f5132;border-radius:999px;cursor:pointer">🔔 ${label}</button>`}
+function u8(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function alertOn(b){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){b.textContent='홈 화면에 추가한 뒤 열면 알림을 받을 수 있어요';return}
+    if(await Notification.requestPermission()!=='granted'){b.textContent='브라우저 알림 권한을 켜면 받을 수 있어요';return}
+    b.textContent='알림 거는 중…';
+    const reg=await navigator.serviceWorker.ready,k=await(await fetch(API+'/api/push/key')).json();
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(k.key)});
+    const r=await fetch(API+'/api/alerts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:sub.endpoint,kind:b.dataset.kind,key:b.dataset.key,name:b.dataset.name,url:location.origin+location.pathname+'?q='+encodeURIComponent($('#q').value.trim())})});
+    const d=await r.json();b.textContent=d.text||d.error||'알림 걸어 뒀어요';if(d.ok)b.disabled=true;
+  }catch(e){b.textContent='알림을 걸지 못했어요. 잠시 후 다시 눌러 주세요'}
+}
 function go(q){$('#q').value=q;history.replaceState(null,'',(window.NOW_Q?'/now/':'')+'?q='+encodeURIComponent(q));ai(q);render(q)}
-favDraw();$('#out').addEventListener('click',e=>{const b=e.target.closest('.fav');if(b){favToggle(b.dataset.q);render($('#q').value.trim())}});
+favDraw();$('#out').addEventListener('click',e=>{const al=e.target.closest('.al');if(al&&!al.disabled){alertOn(al);return}const b=e.target.closest('.fav');if(b){favToggle(b.dataset.q);render($('#q').value.trim())}});
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
 fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=(d.events||[]).slice(0,4).concat(d.places).slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');

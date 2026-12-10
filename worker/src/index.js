@@ -320,6 +320,71 @@ async function srcSubway(env, station) {
   return { station, arrivals: arr.slice(0, 10) };
 }
 
+// ── 알림: "덜 붐비면 알려줘". 서울시 혼잡 등급이 신청 때보다 내려가거나 공원 평균 대기가 10분 넘게 줄면 웹 푸시(내용 없는 신호)를 보낸다. 12시간 뒤 자동 삭제.
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
+const CROWD_LV = ["여유", "보통", "약간 붐빔", "붐빔"];
+const ALERT_MAX = 300, ALERT_TTL = 12 * 3600e3;
+async function vapid(env) {
+  let v = await env.KV.get("vapid", "json");
+  if (!v) {
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    v = { jwk: await crypto.subtle.exportKey("jwk", kp.privateKey), pub: b64u(await crypto.subtle.exportKey("raw", kp.publicKey)) };
+    await env.KV.put("vapid", JSON.stringify(v));
+  }
+  return v;
+}
+async function pushSend(env, endpoint) {
+  const v = await vapid(env), te = new TextEncoder(), enc = o => b64u(te.encode(JSON.stringify(o)));
+  const key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const unsigned = enc({ typ: "JWT", alg: "ES256" }) + "." + enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:simburoomgo@gmail.com" });
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, te.encode(unsigned));
+  const r = await fetch(endpoint, { method: "POST", headers: { authorization: `vapid t=${unsigned}.${b64u(sig)}, k=${v.pub}`, ttl: "3600", urgency: "high" }, signal: AbortSignal.timeout(8000) });
+  return r.status;
+}
+const epKey = async endpoint => "pmsg:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+async function alertNow(env, kind, key) {
+  if (kind === "seoul" && SEOUL_AREAS.includes(key)) { const c = (await srcSeoul(env, key))[0]; return c ? { lv: CROWD_LV.indexOf(c.crowd), label: c.crowd } : null; }
+  if (kind === "park" && PARKS[key]) { const k = (await srcPark(key, ""))[0]; return k && k.open ? { avg: k.avg } : null; }
+  return null;
+}
+async function alertsApi(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const endpoint = String(b.endpoint || ""), kind = String(b.kind || ""), key = String(b.key || ""), name = String(b.name || key).replace(/[<>]/g, "").slice(0, 30);
+  if (!PUSH_HOST.test(endpoint) || endpoint.length > 600) return { status: 400, body: { error: "알림 주소가 올바르지 않아요." } };
+  let url = "https://" + GEOGI + "/";
+  try { const u = new URL(String(b.url || "")); if (ALLOWED_ORIGINS.includes(u.origin)) url = u.href.slice(0, 300); } catch (e) {}
+  const cur = await alertNow(env, kind, key);
+  if (!cur) return { status: 422, body: { error: "지금은 이 장소에 알림을 걸 수 없어요." } };
+  if (kind === "seoul" && cur.lv <= 0) return { status: 200, body: { ok: true, text: "지금 이미 '여유' 단계예요" } };
+  if (kind === "park" && cur.avg <= 10) return { status: 200, body: { ok: true, text: "지금 이미 줄이 짧아요" } };
+  const now = Date.now();
+  let list = ((await env.KV.get("alerts", "json")) || []).filter(a => now - a.at < ALERT_TTL && !(a.endpoint === endpoint && a.kind === kind && a.key === key));
+  if (list.filter(a => a.endpoint === endpoint).length >= 3) return { status: 429, body: { error: "알림은 한 번에 3곳까지 걸 수 있어요." } };
+  if (list.length >= ALERT_MAX) return { status: 429, body: { error: "지금은 알림 신청이 많아요. 잠시 후 다시 눌러 주세요." } };
+  list.push({ endpoint, kind, key, name, url, at: now, base: kind === "seoul" ? cur.lv : cur.avg });
+  await env.KV.put("alerts", JSON.stringify(list));
+  return { status: 200, body: { ok: true, text: kind === "seoul" ? `알림 걸어 뒀어요. '${cur.label}'보다 내려가면 알려 드려요` : `알림 걸어 뒀어요. 평균 대기가 ${Math.max(10, cur.avg - 10)}분 아래로 줄면 알려 드려요` } };
+}
+async function checkAlerts(env) {
+  const list = (await env.KV.get("alerts", "json")) || [];
+  if (!list.length) return;
+  const now = Date.now(), keep = [], vals = {};
+  for (const a of list) {
+    if (now - a.at >= ALERT_TTL) continue;
+    const k = a.kind + ":" + a.key;
+    if (!(k in vals)) vals[k] = await alertNow(env, a.kind, a.key).catch(() => null);
+    const cur = vals[k];
+    const hit = cur && (a.kind === "seoul" ? cur.lv >= 0 && cur.lv < a.base : cur.avg <= Math.max(10, a.base - 10));
+    if (!hit) { keep.push(a); continue; }
+    const body = a.kind === "seoul" ? `서울시 발표 혼잡도가 '${cur.label}'(으)로 내려갔어요.` : `평균 대기가 ${cur.avg}분으로 줄었어요.`;
+    await env.KV.put(await epKey(a.endpoint), JSON.stringify({ title: `${a.name} 지금`, body, url: a.url }), { expirationTtl: 3600 });
+    const st = await pushSend(env, a.endpoint).catch(e => "err " + e?.message);
+    console.log("alert push", a.kind, a.key, st);
+  }
+  if (keep.length !== list.length) await env.KV.put("alerts", JSON.stringify(keep));
+}
+
 // 지하철 첫차·막차(서울 열린데이터광장 OA-15492, 서울 1~9호선). 요일별 표를 한 번 받아 KV에 8일 보관한다.
 const hhmm6 = s => (/^\d{6}$/.test(s || "") ? `${String(+s.slice(0, 2) % 24).padStart(2, "0")}:${s.slice(2, 4)}` : "");
 async function subwayTimes(env, station) {
@@ -653,6 +718,7 @@ async function build(q, env, quick, who, emit) {
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
     return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
       crowd: crowdOut(crowd),
+      alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
       park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
 
@@ -762,6 +828,7 @@ async function build(q, env, quick, who, emit) {
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
     query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null,
+    alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
     crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: outItems(so),
   };
@@ -797,7 +864,7 @@ export default {
   async scheduled(ev, env, ctx) {
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
     else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
-    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(warmPlaces(env).catch(e => console.log("warm", e?.message)));
+    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
@@ -820,6 +887,18 @@ export default {
       if (post && origin && !ALLOWED_ORIGINS.includes(origin) && origin !== url.origin) return json({ error: "not allowed" }, 403, cors);
       try { return await reportsApi(req, url, env, cors); }
       catch (e) { console.log("reports error", e?.message); return json({ error: "잠시 후 다시 시도해 주세요." }, 502, cors); }
+    }
+    if (url.pathname === "/api/push/key") return json({ key: (await vapid(env)).pub }, 200, { ...cors, "cache-control": "public, max-age=3600" });
+    if (url.pathname === "/api/push/msg") {
+      const e = url.searchParams.get("e") || "";
+      const m = PUSH_HOST.test(e) ? await env.KV.get(await epKey(e), "json") : null;
+      return json(m || { title: "지금거기 알림", body: "신청한 장소 상황이 바뀌었어요.", url: "https://" + GEOGI + "/" }, 200, cors);
+    }
+    if (url.pathname === "/api/alerts") {
+      if (req.method !== "POST") return json({ error: "not found" }, 404, cors);
+      if (origin && !ALLOWED_ORIGINS.includes(origin) && origin !== url.origin) return json({ error: "not allowed" }, 403, cors);
+      try { const r = await alertsApi(req, env); return json(r.body, r.status, cors); }
+      catch (e) { console.log("alerts error", e?.message); return json({ error: "잠시 후 다시 눌러 주세요." }, 502, cors); }
     }
     if (url.pathname === "/api/places") return json({ places: (await placeList(env)).map(x => ({ name: x.name, n: x.n, kind: x.seoul_area ? "seoul" : "park" })) }, 200, { ...cors, "cache-control": "public, max-age=300" });
     if (url.pathname === "/api/history") {
