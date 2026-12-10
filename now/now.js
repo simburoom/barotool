@@ -127,12 +127,13 @@ function render(q){
   out.innerHTML=h;
   if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
-function go(q){$('#q').value=q;history.replaceState(null,'','?q='+encodeURIComponent(q));ai(q);render(q)}
+function go(q){$('#q').value=q;history.replaceState(null,'',(window.NOW_Q?'/now/':'')+'?q='+encodeURIComponent(q));ai(q);render(q)}
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
+fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=d.places.slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');
 $('#out').onclick=e=>{const h=e.target.closest('.hero');if(h&&h.dataset.v){h.outerHTML=`<div style="position:relative;padding-top:56.25%;margin-bottom:4px"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(h.dataset.v)}?autoplay=1&mute=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px"></iframe></div>`}};
 $('#chips').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();go(a.textContent)}};
-const q0=new URLSearchParams(location.search).get('q')||'';$('#q').value=q0;render(q0);
+const q0=new URLSearchParams(location.search).get('q')||window.NOW_Q||'';$('#q').value=q0;render(q0);
 fetch('/now/api.json').then(r=>r.ok?r.json():null).then(c=>{if(c&&c.url){API=c.url.replace(/\/$/,'');if(q0){ai(q0);render(q0)}}}).catch(()=>{});
 fetch('/now/data.json?t='+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(d=>{D=d;$('#upd').textContent='데이터 갱신: '+ago(d.updated);render($('#q').value.trim())}).catch(()=>{$('#out').innerHTML='<div class="card">데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>'});
 })();

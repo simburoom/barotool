@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://barotool.kr/sitemap.xml
+Sitemap: https://barotool.kr/sitemap-now.xml

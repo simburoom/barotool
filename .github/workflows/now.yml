@@ -19,9 +19,11 @@ jobs:
         env:
           SEOUL_KEY: ${{ secrets.SEOUL_KEY }}
         run: python scripts/now_fetch.py
+      - name: Place pages
+        run: python scripts/now_pages.py || echo "place pages skipped"
       - name: Commit
         run: |
           git config user.name "barotool-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add now/data.json
+          git add now sitemap-now.xml
           git diff --cached --quiet || (git commit -m "now: 데이터 갱신" && git push)
