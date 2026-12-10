@@ -536,7 +536,7 @@ async function srcRoads(env, p) {
   const ck = `roads2:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
   const hit = await ccGet(ck);
   if (hit) return hit.roads?.length ? hit : null;
-  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, 0.014), 7000, 18); // 도로 이름 검색 몫을 남겨 둔다
+  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, 0.014), 7000, 10); // 도로 이름 검색 몫을 남겨 둔다
   if (!items) return null;
   const by = {}; let at = "";
   for (const x of items) { const name = (x.roadName || "").trim(); if (!name || name === "-" || !(+x.speed > 0)) continue; (by[name] ||= []).push(x); if ((x.createdDate || "") > at) at = x.createdDate; }
