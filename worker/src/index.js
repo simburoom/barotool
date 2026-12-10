@@ -320,6 +320,37 @@ async function srcSubway(env, station) {
   return { station, arrivals: arr.slice(0, 10) };
 }
 
+// 지하철 첫차·막차(서울 열린데이터광장 OA-15492, 서울 1~9호선). 요일별 표를 한 번 받아 KV에 8일 보관한다.
+const hhmm6 = s => (/^\d{6}$/.test(s || "") ? `${String(+s.slice(0, 2) % 24).padStart(2, "0")}:${s.slice(2, 4)}` : "");
+async function subwayTimes(env, station) {
+  if (!env.SEOUL_KEY || !station) return null;
+  const kd = new Date(Date.now() + 9 * 3600e3).getUTCDay(), dow = kd === 0 ? 3 : kd === 6 ? 2 : 1, ck = "sfl:" + dow;
+  let all = await env.KV.get(ck, "json").catch(() => null);
+  if (!all) {
+    all = {};
+    const jobs = [];
+    for (let n = 1; n <= 9; n++) for (const ud of [1, 2]) jobs.push(getJSON(`http://openapi.seoul.go.kr:8088/${env.SEOUL_KEY}/json/SearchFirstAndLastTrainbyLineServiceNew/1/300/${encodeURIComponent(n + "호선")}/${ud}/${dow}`, {}, 5000).then(d => {
+      for (const r of d?.SearchFirstAndLastTrainbyLineServiceNew?.row || []) {
+        const first = hhmm6(r.FSTT_HRM), last = hhmm6(r.LSTTM_HRM);
+        if (!r.STTN || (!first && !last)) continue;
+        (all[r.STTN] ||= []).push({ line: n + "호선", first, firstTo: r.FSTT_ARVL_STTN || "", last, lastTo: r.LSTTM_ARVL_STTN || "" });
+      }
+    }).catch(() => { all._miss = 1; }));
+    await Promise.all(jobs);
+    const full = !all._miss; delete all._miss;
+    if (Object.keys(all).length > 50) await env.KV.put(ck, JSON.stringify(all), { expirationTtl: full ? 8 * 86400 : 3600 }).catch(() => {});
+  }
+  const rows = all[station] || all[station.replace(/역$/, "")] || all[station + "역"];
+  return rows?.length ? { day: dow === 1 ? "평일" : dow === 2 ? "토요일" : "일요일·공휴일", rows } : null;
+}
+async function srcSubwayAll(env, station) {
+  if (!station) return null;
+  const [a, t] = await Promise.allSettled([srcSubway(env, station), subwayTimes(env, station)]);
+  const times = t.status === "fulfilled" ? t.value : null;
+  if (a.status === "rejected") { if (times) return { station, arrivals: [], times }; throw a.reason; }
+  return a.value ? { ...a.value, times } : times ? { station, arrivals: [], times } : null;
+}
+
 // 서울 버스 정류장 도착 정보(공공데이터포털 정류소정보조회). 이름으로 정류장을 찾아 최대 2곳의 도착 예정 버스를 준다.
 async function busCall(env, op, params) {
   const d = await getJSON(`http://ws.bus.go.kr/api/rest/stationinfo/${op}?serviceKey=${encodeURIComponent(env.BUS_KEY)}&resultType=json&${params}`, {}, 4000);
@@ -616,7 +647,7 @@ async function build(q, env, quick, who, emit) {
 
   const photoJob = warm && "photo" in warm ? Promise.resolve(warm.photo) : srcPhoto(p).catch(() => null);
   const pre = (k, job) => (warm && warm[k] != null ? Promise.resolve(warm[k]) : job());
-  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubway(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: p.seoul_area ? srcSeoulRoads(env, p.seoul_area) : srcRoads(env, p) };
+  const fastJobs = { weather: pre("weather", () => srcWeather(p)), subway: srcSubwayAll(env, p.subway_station), bus: srcBus(env, p.bus_stop), seoul: pre("seoul", () => srcSeoul(env, p.seoul_area)), park: pre("park", () => srcPark(p.park, p.ride_query)), roads: p.seoul_area ? srcSeoulRoads(env, p.seoul_area) : srcRoads(env, p) };
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
@@ -689,6 +720,7 @@ async function build(q, env, quick, who, emit) {
     w?.tomorrow ? `내일 낮: ${w.tomorrow.min}~${w.tomorrow.max}°C, 하늘 ${w.tomorrow.code}, 낮 강수 합계 ${w.tomorrow.mm}mm, 옷차림 '${w.tomorrow.wear}'` : "",
     got.bus?.stops?.length ? "버스 정류장 실시간 도착(방금 조회): " + got.bus.stops.map(st => `${st.name}(${st.next} 방면) ` + st.arrivals.slice(0, 5).map(x => `${x.route}번 ${x.msg}`).join(", ")).join(" / ") : "",
     got.roads?.roads?.length ? `주변 도로 실시간 속도(${got.roads.source}, 방금 조회)${got.roads.overall ? ` 전체 ${got.roads.overall.state} 평균 ${got.roads.overall.spd}km/h` : ""}: ` + got.roads.roads.map(x => `${x.name} 평균 ${x.avg}km/h(${x.state}${x.slow ? ", 막히는 구간 " + x.slow : ""})`).join(", ") : "",
+    got.subway?.times ? `지하철 ${got.subway.station}역 첫차·막차(${got.subway.times.day} 시간표): ` + got.subway.times.rows.map(x => `${x.line} ${x.lastTo}행 막차 ${x.last}, 첫차 ${x.first}`).join(", ") : "",
     got.subway?.arrivals?.length ? `지하철 ${got.subway.station}역 실시간 도착(방금 조회): ` + got.subway.arrivals.slice(0, 6).map(x => `${x.line} ${x.dest} ${x.msg}`).join(", ") : "",
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
