@@ -790,7 +790,7 @@ async function build(q, env, quick, who, emit) {
   const warm = await warmGet(env, q);
   const p = warm?.p || await parsePlace(q, env, client, model);
   const koQ = p.place_ko || q;
-  const place = { ko: p.place_ko, en: p.place_en, found: p.found, timezone: p.timezone, intent: p.intent, focus: p.focus };
+  const place = { ko: p.place_ko, en: p.place_en, road: p.road || undefined, found: p.found, timezone: p.timezone, intent: p.intent, focus: p.focus };
   const notice = RISK.test(q) || p.ukraine_region ? NOTICE(!!p.abroad) : null;
   const crowdOut = c => (c ? { level: c.crowd, title: c.title, text: c.text, time: c.time, source: "서울시 실시간 도시데이터" } : null);
 
@@ -800,7 +800,7 @@ async function build(q, env, quick, who, emit) {
   if (quick) {
     const { got } = await settle({ ...fastJobs, photo: photoJob });
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
-    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: got.road?.headline || quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
+    return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: got.road?.headline || (p.road ? `${p.road} 지금 흐름을 불러오고 있어요. 잠시 뒤 다시 검색하면 구간 속도가 나와요.` : quickAdvice(w)), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
       crowd: crowdOut(crowd),
       tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
       park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
@@ -918,7 +918,7 @@ async function build(q, env, quick, who, emit) {
     aiOn ? ccPut(ipKey, ipN + 1, 86400) : null]).catch(() => {});
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
-    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: got.road?.headline || quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
+    query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: got.road?.headline || (p.road ? `${p.road} 지금 흐름을 불러오고 있어요. 잠시 뒤 다시 검색하면 구간 속도가 나와요.` : quickAdvice(w)), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
     tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
     crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: outItems(so),
@@ -1018,7 +1018,8 @@ export default {
     const hit = await cache.match(cacheKey);
     if (hit) { const b = await hit.json(); return json({ ...b, cached: true }, 200, cors); }
 
-    const keep = data => quick || (data.items.length && (data.summary || data.notice));
+    // 도로 검색인데 속도를 못 받았으면 보관하지 않아 다음 검색에서 다시 받는다.
+    const keep = data => !(data.place?.road && !data.road) && (quick || (data.items.length && (data.summary || data.notice)));
     if (!quick && url.searchParams.get("stream") === "1") {
       // 줄 단위 JSON: 첫 줄은 모은 소식·영상(partial), 마지막 줄은 요약까지 담긴 전체.
       const { readable, writable } = new TransformStream(), wr = writable.getWriter(), enc = new TextEncoder();
