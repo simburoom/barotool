@@ -136,7 +136,7 @@ function render(q){
 }
 function go(q){$('#q').value=q;history.replaceState(null,'',(window.NOW_Q?'/now/':'')+'?q='+encodeURIComponent(q));ai(q);render(q)}
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value.trim())};
-fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=d.places.slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
+fetch('/now/places.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.places&&d.places.length)$('#chips').innerHTML=(d.events||[]).slice(0,4).concat(d.places).slice(0,12).map(c=>`<a href="/now/${encodeURIComponent(c.name)}/">${E(c.name)}</a>`).join('')}).catch(()=>{});
 $('#chips').innerHTML=['여의도 불꽃축제','에버랜드','티익스프레스','오사카 날씨','파리','LA 한인타운','키이우','강남역'].map(c=>`<a href="?q=${encodeURIComponent(c)}">${c}</a>`).join('');
 $('#out').onclick=e=>{const h=e.target.closest('.hero');if(h&&h.dataset.v){h.outerHTML=`<div style="position:relative;padding-top:56.25%;margin-bottom:4px"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(h.dataset.v)}?autoplay=1&mute=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px"></iframe></div>`}};
 $('#chips').onclick=e=>{const a=e.target.closest('a');if(a){e.preventDefault();go(a.textContent)}};
