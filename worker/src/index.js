@@ -554,7 +554,7 @@ async function srcRoad(env, p) {
   const d = p.road_local ? 0.03 : 0.045, ck = `road:${name}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}:${d}`;
   const hit = await ccGet(ck);
   if (hit) return hit.avg ? hit : null;
-  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, d), 9000);
+  const items = await itsCall(env, "trafficInfo", "type=all&" + itsBox(p.lon, p.lat, d), 12000);
   if (!items) return null;
   const nm = x => (x.roadName || "").replace(/\s+/g, "");
   let links = items.filter(x => nm(x) === name);
@@ -579,7 +579,8 @@ async function srcCctv(env, p) {
   if (!items) return null;
   const dist = x => Math.hypot((+x.coordx - p.lon) * 0.8, +x.coordy - p.lat);
   let cams = items.filter(x => /^https:\/\//.test(x.cctvurl || "") && x.cctvname);
-  if (road) cams = cams.filter(x => String(x.cctvname).replace(/\s+/g, "").includes(road));
+  const rk = road.replace(/고속도로$|도로$|선$/, "");
+  if (rk) cams = cams.filter(x => String(x.cctvname).replace(/\s+/g, "").includes(rk));
   cams = cams.sort((a, b) => dist(a) - dist(b)).slice(0, 4).map(x => ({ name: String(x.cctvname).replace(/;$/, "").trim(), url: x.cctvurl, km: Math.round(dist(x) * 111 * 10) / 10 }));
   const out = { cams, source: "국가교통정보센터" };
   await ccPut(ck, out, 300);
