@@ -909,13 +909,16 @@ export default {
       // ITS 서버가 어느 지역 서버에서 열리는지 확인하는 임시 점검(5분에 1번, 키·영상 주소는 내보내지 않음)
       const lastProbe = await ccGet("itsprobe"); if (lastProbe) return json({ wait: true, last: lastProbe }, 200, cors);
       const out = { at: new Date().toISOString(), colo: req.cf?.colo || null, country: req.cf?.country || null };
-      const box = "minX=127.18&maxX=127.26&minY=37.52&maxY=37.57";
+      const px = +url.searchParams.get("x") || 127.22, py = +url.searchParams.get("y") || 37.545, pr = Math.min(0.15, +url.searchParams.get("r") || 0.04);
+      const box = `minX=${(px - pr).toFixed(4)}&maxX=${(px + pr).toFixed(4)}&minY=${(py - pr).toFixed(4)}&maxY=${(py + pr).toFixed(4)}`;
       for (const [name, u] of [["traffic", `https://openapi.its.go.kr:9443/trafficInfo?apiKey=${env.ITS_KEY}&type=all&${box}&getType=json`], ["cctv", `https://openapi.its.go.kr:9443/cctvInfo?apiKey=${env.ITS_KEY}&type=all&cctvType=1&${box}&getType=json`]]) {
         const t0 = Date.now();
         try {
           const r = await getJSON(u, {}, 7000);
           const items = r?.response?.data || r?.body?.items || [];
           const one = Array.isArray(items) ? items[0] : items;
+          if (name === "traffic" && Array.isArray(items)) { const h = {}; for (const x of items) { const e = (h[x.roadName] ||= { n: 0, s: 0 }); e.n++; e.s += +x.speed || 0; } out.roads = Object.entries(h).sort((a, b) => b[1].n - a[1].n).slice(0, 60).map(([k, v]) => `${k}:${v.n}:${Math.round(v.s / v.n)}`); out.sample = items.slice(0, 2); }
+          if (name === "cctv" && Array.isArray(items)) out.cctvNames = items.slice(0, 30).map(x => `${x.cctvname}|${x.coordx},${x.coordy}`);
           out[name] = { ms: Date.now() - t0, n: Array.isArray(items) ? items.length : 1, keys: one ? Object.keys(one).slice(0, 20) : Object.keys(r || {}).slice(0, 10), fmt: one?.cctvformat || null, urlHost: one?.cctvurl ? (() => { try { const x = new URL(one.cctvurl); return x.protocol + "//" + x.host + " " + x.pathname.split(".").pop().slice(0, 8); } catch { return "?"; } })() : null, name: one?.cctvname || one?.roadName || null };
         } catch (e) { out[name] = { ms: Date.now() - t0, error: String(e?.message).slice(0, 150) }; }
       }
