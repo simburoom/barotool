@@ -511,7 +511,8 @@ async function itsCall1(env, path, q, ms = 7000, cap = ITS_DAY_CAP) {
   if (n >= cap) return null;
   await env.KV.put(dk, String(n + 1), { expirationTtl: 2 * 86400 });
   try {
-    const r = await getJSON(`https://openapi.its.go.kr:9443/${path}?apiKey=${encodeURIComponent(env.ITS_KEY)}&${q}&getType=json`, {}, ms);
+    const u = `https://openapi.its.go.kr:9443/${path}?apiKey=${encodeURIComponent(env.ITS_KEY)}&${q}&getType=json`;
+    const r = await getJSON(u, {}, ms).catch(() => getJSON(u, {}, ms)); // 가끔 응답이 멈춰서 한 번 더 시도
     const items = r?.response?.data ?? r?.body?.items ?? r?.response?.body?.items ?? [];
     return Array.isArray(items) ? items : items ? [items] : [];
   } catch (e) { await env.KV.put("its_last", JSON.stringify({ at: new Date().toISOString(), path, error: String(e?.message).slice(0, 200) }), { expirationTtl: 7 * 86400 }); throw e; }
@@ -732,6 +733,17 @@ async function reportsApi(req, url, env, cors) {
   return json({ ok: true, reports: publicReports(list) }, 200, cors);
 }
 
+// 티켓·투어 바로가기(클릭 수 측정용). 제휴 가입 뒤 KLOOK_AID / MRT_AID 가 생기면 제휴 표시와 함께 붙인다.
+const GO = {
+  klook: (q, env) => `https://www.klook.com/ko/search/result/?query=${encodeURIComponent(q)}${env.KLOOK_AID ? "&aid=" + encodeURIComponent(env.KLOOK_AID) : ""}`,
+  mrt: (q, env) => `https://www.myrealtrip.com/search?q=${encodeURIComponent(q)}${env.MRT_AID ? "&mylink_id=" + encodeURIComponent(env.MRT_AID) : ""}`,
+};
+function ticketLinks(p, notice, env) {
+  if (!p.found || notice || p.road || !(p.park || p.abroad || p.kind === "event" || p.kind === "attraction")) return null;
+  const q = encodeURIComponent((p.place_ko || "").slice(0, 40));
+  const l = [{ name: "마이리얼트립", path: `/api/go?to=mrt&q=${q}` }, { name: "클룩", path: `/api/go?to=klook&q=${q}` }];
+  return { links: p.abroad ? l.reverse() : l, aff: !!(env.KLOOK_AID || env.MRT_AID) };
+}
 async function settle(jobs) {
   const keys = Object.keys(jobs), settled = await Promise.allSettled(Object.values(jobs));
   const got = {}, errors = [];
@@ -789,7 +801,7 @@ async function build(q, env, quick, who, emit) {
     const w = got.weather || null, crowd = (got.seoul || [])[0], park = (got.park || [])[0];
     return { query: q, quick: true, place, notice, as_of: new Date().toISOString(), weather: w, advice: got.road?.headline || quickAdvice(w), photo: got.photo || null, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
       crowd: crowdOut(crowd),
-      alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
+      tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
       park: park ? { title: park.title, avg: park.avg, open: park.open, over60: park.over60, ride_hit: park.ride_hit, rides: park.rides } : null };
   }
 
@@ -906,7 +918,7 @@ async function build(q, env, quick, who, emit) {
   if (errors.length && env.KV) await env.KV.put("last_source_errors", JSON.stringify({ at: new Date().toISOString(), q, errors }), { expirationTtl: 7 * 86400 }).catch(() => {});
   return {
     query: q, place, notice, as_of: new Date().toISOString(), summary: so, weather: w || null, advice: got.road?.headline || quickAdvice(w), photo: await photoJob, subway: got.subway || null, bus: got.bus || null, roads: got.roads || null, road: got.road || null, cctv: got.cctv || null,
-    alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
+    tickets: ticketLinks(p, notice, env), alert: p.seoul_area ? { kind: "seoul", key: p.seoul_area } : p.park ? { kind: "park", key: p.park } : null,
     crowd: crowdOut((got.seoul || [])[0]), park: (got.park || [])[0] ? { title: got.park[0].title, avg: got.park[0].avg, open: got.park[0].open, over60: got.park[0].over60, ride_hit: got.park[0].ride_hit, rides: got.park[0].rides } : null,
     items: outItems(so),
   };
@@ -960,6 +972,14 @@ export default {
       try { return await threadsOAuth(url, env); }
       catch (e) { console.log("threads oauth", e?.message); return page("연결에 실패했습니다: " + String(e?.message || "").replace(/[<>&]/g, "").slice(0, 300), 502); }
     }
+    if (url.pathname === "/api/go") {
+      const to = url.searchParams.get("to"), gq = (url.searchParams.get("q") || "").slice(0, 40);
+      if (!GO[to] || !gq) return json({ error: "bad request" }, 400, cors);
+      // 클릭 수 기록(하루 단위, 어디로·어떤 검색어). 사람 정보는 남기지 않는다.
+      ctx.waitUntil((async () => { const k = "clk:" + kstDay(), m = (await env.KV.get(k, "json").catch(() => null)) || {}; m[to] = (m[to] || 0) + 1; const qs = (m.q ||= {}); if (Object.keys(qs).length < 40 || qs[gq]) qs[gq] = (qs[gq] || 0) + 1; await env.KV.put(k, JSON.stringify(m), { expirationTtl: 90 * 86400 }); })());
+      return new Response(null, { status: 302, headers: { location: GO[to](gq, env), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    }
+    if (url.pathname === "/api/clicks") { const days = {}; for (let i = 0; i < 31; i++) { const d = new Date(Date.now() + 9 * 3600e3 - i * 86400e3).toISOString().slice(0, 10), v = await env.KV.get("clk:" + d, "json").catch(() => null); if (v) days[d] = v; } return json({ days }, 200, cors); }
     if (url.pathname === "/api/health") return json({ ...JSON.parse((await env.KV.get("health")) || '{"ok":null}'), its_last: await env.KV.get("its_last", "json").catch(() => null), sroads_last: await env.KV.get("sroads_last", "json").catch(() => null), usage: { day: kstDay(), ...(await usageGet(env)), caps: { ai: AI_CAP, web: WEB_CAP, ip: IP_CAP } } }, 200, cors);
     if (url.pathname === "/api/reports" || url.pathname === "/api/report" || url.pathname === "/api/report/flag") {
       if (!REPORTS_OPEN) return json({ error: "not found" }, 404, cors);

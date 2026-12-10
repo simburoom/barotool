@@ -67,6 +67,8 @@ function camPlay(b){const box=b.closest('.card').querySelector('.camv'),u=b.data
   if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=u;return}
   const go=()=>{if(!window.Hls||!Hls.isSupported()){box.innerHTML=`<p class="note"><a href="${E(u)}" target="_blank" rel="noopener">새 창에서 영상 열기</a></p>`;return}const h=new Hls();h.loadSource(u);h.attachMedia(v)};
   if(window.Hls)go();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';s.onload=go;s.onerror=go;document.head.appendChild(s)}}
+function ticketCard(a){const t=a.tickets;if(!t||!t.links||!t.links.length||!API)return'';
+  return `<div class="card"><h2>티켓·투어 알아보기</h2><div class="links">${t.links.map(l=>`<a href="${E(API+l.path)}" target="_blank" rel="noopener${t.aff?' sponsored':''}">${E(l.name)}에서 보기</a>`).join('')}</div>${t.aff?'<p class="note">제휴 링크예요. 예매하면 지금거기가 수수료를 받을 수 있어요.</p>':''}</div>`}
 function factCards(a){
   let h=cctvCard(a.cctv);
   const cr=a.crowd;
@@ -114,7 +116,7 @@ function aiCard(st){
     if(st.loading)h+=`<p class="note" style="margin-top:8px">${st.part?'아래 소식을 바탕으로 정리하는 중…':'방금 올라온 소식과 영상을 더 찾는 중…'}</p>`;
   }
   h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
-  h+=factCards(q||a||{});
+  h+=factCards(q||a||{})+ticketCard(base);
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
   // 사진·영상이 달린 스레드 글은 스레드 공식 임베드로 원문 그대로 보여 준다(복제하지 않음).
