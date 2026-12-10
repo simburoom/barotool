@@ -305,7 +305,8 @@ async function srcBus(env, stop) {
 // 장소 반경 약 1.2km 안의 도로 구간 속도를 도로명별로 묶는다. 월 1,000건 한도라 10분 공용 보관 + 하루 상한을 둔다.
 const ITS_DAY_CAP = 30;
 async function srcRoads(env, p) {
-  if (!env.ITS_KEY || p.abroad || (!p.lat && !p.lon)) return null;
+  // ITS 서버가 해외 IP(Cloudflare·GitHub)에서 오는 요청에 응답하지 않아 꺼 둔다(12-10 확인: 시간 초과). 국내 경유 경로가 생기면 ITS_ON=1.
+  if (env.ITS_ON !== "1" || !env.ITS_KEY || p.abroad || (!p.lat && !p.lon)) return null;
   const ck = `roads:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
   const hit = await env.KV.get(ck, "json").catch(() => null);
   if (hit) return hit.roads?.length ? hit : null;
