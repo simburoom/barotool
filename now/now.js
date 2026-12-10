@@ -56,8 +56,11 @@ const TIP={'옷차림':'🧥','우산':'☂️','인파':'👥','대기':'⏱️
 function SKYK(c){c=String(c||'').replace(/_(day|night|polartwilight)$/,'');const m={clearsky:'맑음',fair:'대체로 맑음',partlycloudy:'구름 조금',cloudy:'흐림',fog:'안개',rain:'비',lightrain:'약한 비',heavyrain:'강한 비',rainshowers:'소나기',lightrainshowers:'약한 소나기',heavyrainshowers:'강한 소나기',snow:'눈',lightsnow:'약한 눈',heavysnow:'많은 눈',snowshowers:'눈 소나기',sleet:'진눈깨비',lightsleet:'약한 진눈깨비'};return m[c.replace('andthunder','')]||''}
 function wxLine(w){if(!w)return'';const t=w.tomorrow;
   return `<p class="note">현지 ${E(w.local_time)} · ${Math.round(w.temp)}°${Math.round(w.feels)!==Math.round(w.temp)?` (체감 ${Math.round(w.feels)}°)`:''} ${E(SKYK(w.code))}${t?` · 내일 낮 ${Math.round(t.min)}~${Math.round(t.max)}° ${E(SKYK(t.code))}`:''}</p>`}
+function hm(t){const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}
 function factCards(a){
   let h='';
+  const cr=a.crowd;
+  if(cr&&cr.title)h+=`<div class="card"><h2>실시간 인파</h2><p style="font-size:17px;font-weight:700;margin:4px 0">${E(cr.title)}</p><p style="margin:4px 0">${E((cr.text||'').split(' 앞으로 예측')[0])}</p><p class="note">${E(cr.source||'서울시 실시간 도시데이터')}${cr.time?' · '+hm(cr.time)+' 기준':''} · 서울시가 발표한 수치 그대로예요.</p></div>`;
   const pk=a.park;
   if(pk&&pk.ride_hit)h+=`<div class="card"><h2>${E(pk.ride_hit.name)} 지금 대기</h2><div class="big">${pk.ride_hit.wait}분</div><p class="note">공원 평균 대기 ${pk.avg}분 · 5분마다 갱신</p></div>`;
   if(pk&&pk.rides&&pk.rides.length)h+=`<div class="card"><h2>지금 대기시간</h2><table>${pk.rides.slice(0,8).map(r=>`<tr><td>${E(r.name)}</td><td><span class="w ${wcls(r.wait)}">${r.wait}분</span></td></tr>`).join('')}</table><p class="note">평균 대기 ${pk.avg}분</p></div>`;
@@ -82,17 +85,20 @@ function aiCard(st){
   const photo=hv?`<div class="hero" data-v="${E(vidId)}" style="position:relative;cursor:pointer;margin-bottom:4px"><img src="https://i.ytimg.com/vi/${E(vidId)}/${hv.live?'hqdefault_live':'hqdefault'}.jpg" alt="${name}" style="width:100%;aspect-ratio:16/9;max-height:240px;object-fit:cover;border-radius:10px;display:block;background:#dfe3ea"><span style="position:absolute;left:10px;top:10px;background:${hv.live?'#c53030':'#1d2433'};color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px">${hv.live?'● LIVE 지금 화면':ago(hv.time)+' 영상'}</span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:54px;height:54px;line-height:54px;text-align:center;font-size:22px">▶</span></div><p class="note" style="margin:4px 0 10px">${E(hv.title).slice(0,50)} · ${E(hv.site||'YouTube')}</p>`
     :(!st.loading||!API)?photoHtml((a&&a.photo)||(q&&q.photo),name):'';
   let h=`<div class="card" id="ai">${photo}<h2>${name} 지금 ${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
-  if(s){
+  const nt=base.notice;
+  if(nt){
+    h+=`<p style="font-size:17px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(nt.text)}</p><div class="links">${(nt.links||[]).map(l=>`<a href="${E(l.url)}"${/^https/.test(l.url)?' target="_blank" rel="noopener"':''}>${E(l.name)}</a>`).join('')}</div>`;
+    if(st.loading)h+=`<p class="note" style="margin-top:8px">관련 보도 원문을 찾는 중…</p>`;
+  }else if(s){
     const ref=r=>{const x=it[r];return x?`<a href="${E(x.url)}" target="_blank" rel="noopener" class="note">[${E(x.src)}]</a>`:''};
     h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(s.headline)}</p>`;
     h+=(s.tips||[]).map(t=>`<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f4"><div style="flex:0 0 auto;font-size:20px">${TIP[t.label]||'•'}</div><div><b>${E(t.label)}</b><br>${E(t.text)}</div></div>`).join('');
     if((s.points||[]).length)h+=`<ul style="padding-left:18px;margin:10px 0 4px;color:#3a4252;font-size:14px">${s.points.map(p=>`<li>${E(p.text)} ${(p.refs||[]).slice(0,2).map(ref).join(' ')}</li>`).join('')}</ul>`;
   }else{
     h+=`<p style="font-size:19px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(base.advice||'')}</p>`;
-    if(base.crowd)h+=`<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f4"><div style="font-size:20px">👥</div><div><b>인파 ${E(base.crowd.level||'')}</b><br>${E((base.crowd.text||'').split(' 앞으로 예측')[0])}</div></div>`;
     if(st.loading)h+=`<p class="note" style="margin-top:8px">방금 올라온 소식과 영상을 더 찾는 중…</p>`;
   }
-  h+=wxLine(base.weather)+`<p class="note">실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.</p></div>`;
+  h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
   h+=factCards(q||a||{});
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
@@ -103,35 +109,21 @@ function aiCard(st){
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
-// 이용자 한 줄 제보: 검색한 장소에 지금 있는 사람이 직접 남기는 글
-let REP={},REPMSG='';
-function repCard(q){
-  const st=AIRES[q];if(!st||!(st.quick||st.full)||((st.full||st.quick).place||{}).found===false)return'';
-  const list=(REP[q]||{}).reports||[];
-  const rows=list.map(r=>`<div class="post" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><small>방문자 제보 · ${ago(r.at)}</small>${E(r.text)}</div><button type="button" data-flag="${E(r.id)}" title="부적절한 글 신고" style="border:0;background:none;color:#8a94a6;font-size:12px;cursor:pointer;padding:4px">신고</button></div>`).join('');
-  return `<div class="card" id="rep"><h2>지금 여기 있는 사람들이 남긴 글</h2>${rows||'<p class="note" style="margin-top:0">아직 올라온 글이 없어요. 지금 거기 계신다면 첫 소식을 남겨 주세요.</p>'}
-  <form id="repf" style="display:flex;gap:8px;margin-top:10px"><input id="rept" maxlength="100" placeholder="예: 줄 20분 정도, 생각보다 한산해요" autocomplete="off" style="flex:1;min-width:0;padding:10px 12px;border:1px solid #d5dbe5;border-radius:10px;font-size:15px"><button style="padding:10px 14px;border:0;border-radius:10px;background:#0f5132;color:#fff;font-size:15px;cursor:pointer">올리기</button></form>
-  <p class="note" id="repm" style="margin:6px 0 0">${E(REPMSG)||'로그인 없이 한 줄만 남겨요. 연락처·특정인 위치·광고는 올릴 수 없고, 12시간 뒤 자동으로 지워져요.'}</p></div>`}
-function loadRep(q){if(!API||REP[q])return;REP[q]={reports:[]};fetch(API+'/api/reports?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{REP[q]={reports:d.reports||[]};if($('#q').value.trim()===q&&(d.reports||[]).length)render(q)}).catch(()=>{})}
-function repSend(path,body,q){return fetch(API+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(d.reports)REP[q]={reports:d.reports};return d})}
-document.addEventListener('submit',e=>{if(e.target.id!=='repf')return;e.preventDefault();const q=$('#q').value.trim(),t=$('#rept').value.trim();if(!t)return;
-  $('#repm').textContent='확인하는 중…';repSend('/api/report',{q,text:t},q).then(d=>{REPMSG=d.error||'올렸어요. 고맙습니다!';render(q);REPMSG=''}).catch(()=>{$('#repm').textContent='잠시 후 다시 시도해 주세요.'})});
-document.addEventListener('click',e=>{const id=e.target&&e.target.dataset&&e.target.dataset.flag;if(!id)return;const q=$('#q').value.trim();e.target.disabled=true;e.target.textContent='신고됨';repSend('/api/report/flag',{q,id},q).then(()=>{REPMSG='신고가 접수됐어요.';render(q);REPMSG=''}).catch(()=>{})});
 let AIRES={};
 function ai(q){
   if(!API||!q||AIRES[q])return;const st=AIRES[q]={loading:true};
   const u=API+'/api/now?q='+encodeURIComponent(q),done=()=>{if($('#q').value.trim()===q)render(q)};
-  fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d;loadRep(q)}).catch(()=>{}).finally(done);
+  fetch(u+'&stage=quick').then(r=>r.json()).then(d=>{st.quick=d}).catch(()=>{}).finally(done);
   fetch(u).then(r=>r.json()).then(d=>{st.full=d}).catch(()=>{st.full={error:1}}).finally(()=>{st.loading=false;done()});
 }
 function render(q){
   const out=$('#out');if(!q){out.innerHTML='';return}
   if(!D&&!API){out.innerHTML='<div class="card">불러오는 중…</div>';return}
-  const {hits,ride}=D?search(q):{hits:[],ride:null};const typed=($('#rept')||{}).value||'';let h=API?aiCard(AIRES[q])+repCard(q):'';
+  const {hits,ride}=D?search(q):{hits:[],ride:null};let h=API?aiCard(AIRES[q]):'';
   if(!hits.length&&!API)h+=`<div class="card"><h2>“${E(q)}”</h2><p class="note">아직 바로툴이 직접 모으는 장소가 아니에요. 아래에서 지금 올라오는 글을 바로 확인하세요.</p></div>`;
   if(!API)for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
   h+=links(clean(q)?q.replace(/\s*(날씨|대기시간|지금|현재|상황)\s*/g,' ').trim()||q:q,hits[0]&&hits[0].tag);
-  out.innerHTML=h;if(typed&&$('#rept')&&!REPMSG.startsWith('올렸'))$('#rept').value=typed;
+  out.innerHTML=h;
   if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
 function go(q){$('#q').value=q;history.replaceState(null,'','?q='+encodeURIComponent(q));ai(q);render(q)}

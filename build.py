@@ -166,7 +166,7 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>3. 방문 통계</h2><p>사이트 개선을 위해 방문 수, 페이지 조회 같은 익명 통계를 수집할 수 있으며, 개인을 식별하지 않습니다.</p>
 <h2>4. 개인정보 보호책임자</h2><p>바로툴 운영자 · simburoomgo@gmail.com</p>
 <h2 id="delete">5. 지금 현장 검색과 Threads 데이터 · 삭제 요청</h2><p>지금 현장 검색은 Threads 공식 API로 받은 공개 글을 작성자 이름, 작성 시각, 원문 링크와 함께 보여 줍니다. 글은 따로 보관하지 않으며, 호출을 줄이기 위한 임시 보관(최대 15분) 뒤 자동으로 지워집니다. 방문자는 Threads로 로그인하지 않으며, 방문자의 Threads 계정 정보는 수집하지 않습니다. 본인 글이 표시되지 않기를 원하거나 데이터 삭제를 요청하려면 simburoomgo@gmail.com 으로 글 주소를 보내 주세요. 확인 후 7일 안에 처리하고 결과를 알려 드립니다. (Data deletion: email simburoomgo@gmail.com with the post URL; we remove it within 7 days.)</p>
-<h2>6. 방문자 제보</h2><p>지금 현장 검색에서는 로그인 없이 한 줄 제보를 남길 수 있습니다. 제보 글과 작성 시각만 저장하며 12시간 뒤 자동으로 삭제합니다. 도배를 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 제보는 게시 전에 자동 검수(Anthropic의 AI 서비스 이용)를 거치며, 연락처·특정인의 위치·비방·광고는 게시되지 않습니다. 부적절한 글은 글 옆의 신고로 숨길 수 있고, 삭제 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
+<h2>6. 이용 한도 관리</h2><p>지금 현장 검색은 과도한 사용을 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 하루 검색 횟수만 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 현재 방문자 글은 받지 않습니다. 잘못된 정보 신고나 게시 중단 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
 <h2>7. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 10일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
 urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
