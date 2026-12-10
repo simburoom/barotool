@@ -1,0 +1,93 @@
+name: deploy-now-api
+on:
+  push:
+    branches: [main, claude/project-thread-ukdela]
+    paths: ["worker/**", "now/**", "assets/**", ".github/workflows/deploy-worker.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check secrets
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN 시크릿이 없습니다"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID 시크릿이 없습니다"; exit 1; }
+      - run: npm ci
+      - name: Copy site pages for the test address
+        run: |
+          rm -rf public && mkdir -p public
+          cp -r ../now ../assets ../privacy public/
+          printf '/*\n  X-Robots-Tag: noindex, nofollow\n' > public/_headers
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/now/">' > public/index.html
+      - name: Deploy
+        id: deploy
+        run: |
+          npx wrangler deploy | tee deploy.log
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Upload secrets
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SEOUL_KEY: ${{ secrets.SEOUL_KEY }}
+          SEOUL_SUBWAY_KEY: ${{ secrets.SEOUL_SUBWAY_KEY }}
+          BUS_KEY: ${{ secrets.BUS_KEY }}
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
+          YOUTUBE_KEY: ${{ secrets.YOUTUBE_KEY }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          THREADS_APP_ID: ${{ secrets.THREADS_APP_ID }}
+          THREADS_APP_SECRET: ${{ secrets.THREADS_APP_SECRET }}
+          ALERTS_UA_TOKEN: ${{ secrets.ALERTS_UA_TOKEN }}
+        run: |
+          node -e '
+            const k=["ANTHROPIC_API_KEY","SEOUL_KEY","SEOUL_SUBWAY_KEY","BUS_KEY","BSKY_HANDLE","BSKY_APP_PASSWORD","YOUTUBE_KEY","THREADS_TOKEN","THREADS_APP_ID","THREADS_APP_SECRET","ALERTS_UA_TOKEN"];
+            const o={};for(const n of k)if(process.env[n])o[n]=process.env[n];
+            require("fs").writeFileSync("/tmp/s.json",JSON.stringify(o));console.log("secrets:",Object.keys(o).join(","));'
+          npx wrangler secret bulk /tmp/s.json
+          rm -f /tmp/s.json
+      - name: Smoke test
+        if: steps.deploy.outputs.url != ''
+        run: |
+          sleep 20
+          echo "oauth start: $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" "${{ steps.deploy.outputs.url }}/oauth/threads/start" | sed -E "s/client_id=[0-9]+/client_id=***/; s/state=[^&]+/state=***/")"
+          for q in "강남역 버스 정류장"; do
+            echo "=== quick $q"
+            curl -sS -G --max-time 60 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -d stage=quick -w "\nHTTP %{http_code} %{time_total}s\n" || true
+            echo "=== full $q"
+            curl -sS -G --max-time 90 "${{ steps.deploy.outputs.url }}/api/now" --data-urlencode "q=$q" -w "\nHTTP %{http_code} %{time_total}s\n" || true
+          done
+      - name: Report feature test
+        if: steps.deploy.outputs.url != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          U="${{ steps.deploy.outputs.url }}"
+          post(){ curl -sS --max-time 40 -X POST "$U$1" -H 'content-type: application/json' -d "$2" -w "\nHTTP %{http_code}\n" || true; }
+          echo "=== reject: phone";    post /api/report '{"q":"마라도","text":"문의는 010-1234-5678 로 주세요"}'
+          echo "=== reject: tracking"; post /api/report '{"q":"마라도","text":"지금 유명 배우가 선착장 앞 식당에 앉아 있어요"}'
+          sleep 12; echo "=== accept";           post /api/report '{"q":"마라도","text":"선착장 줄이 짧고 바람이 꽤 불어요"}'
+          echo "=== list";             curl -sS -G --max-time 40 "$U/api/reports" --data-urlencode "q=마라도" -w "\nHTTP %{http_code}\n" || true
+          npx wrangler kv key delete "r:마라도" --binding KV --remote || true
+      - name: Save API URL for the site
+        if: steps.deploy.outputs.url != ''
+        working-directory: .
+        run: |
+          echo "{\"url\":\"${{ steps.deploy.outputs.url }}\"}" > now/api.json
+          git config user.name "barotool-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add now/api.json
+          git diff --cached --quiet || (git commit -m "now: API 주소 갱신" && git push origin HEAD:${{ github.ref_name }})

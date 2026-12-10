@@ -1,0 +1,18 @@
+name = "barotool-now"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[kv_namespaces]]
+binding = "KV"
+
+[triggers]
+crons = ["0 18 * * 1", "*/30 * * * *"]
+
+[assets]
+directory = "./public"
+run_worker_first = ["/api/*", "/oauth/*"]

@@ -1,0 +1,1 @@
+{"name":"지금 현장 - 바로툴","short_name":"지금 현장","description":"어디든 검색하면 지금 상황을 알려드려요","start_url":"/now/","scope":"/now/","display":"standalone","background_color":"#f6f7f9","theme_color":"#0f5132","lang":"ko","icons":[{"src":"/now/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/now/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
