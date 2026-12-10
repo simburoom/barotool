@@ -42,7 +42,7 @@ const NOTICE = abroad => ({ text: "사고·재난 상황은 공식 안내가 가
   links: abroad ? [{ name: "외교부 해외안전여행", url: "https://www.0404.go.kr/" }, { name: "영사콜센터 +82-2-3210-0404", url: "tel:+82232100404" }]
     : [{ name: "국민재난안전포털", url: "https://www.safekorea.go.kr/" }, { name: "기상청 날씨·특보", url: "https://www.weather.go.kr/" }, { name: "긴급 신고 119", url: "tel:119" }] });
 // 인파·안전은 AI가 판정하지 않는다. 이런 표현이 섞인 문장은 내보내지 않는다.
-const JUDGE = /한산|여유로|붐비|북적|혼잡|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
+const JUDGE = /한산|한적|여유로|붐비|북적|혼잡|사람이? ?(많|적|없)|인파가? ?(많|적|없|몰)|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 async function usageGet(env) { return JSON.parse((await env.KV.get("use:" + kstDay())) || '{"full":0,"ai":0,"web":0,"in":0,"out":0,"limited":0}'); }
 
