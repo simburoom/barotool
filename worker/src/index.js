@@ -257,15 +257,42 @@ function quickAdvice(w) {
   return `지금 ${t}도${f !== t ? `(체감 ${f}도)` : ""}로 ${feel}. ${w.wear} 정도가 맞아요.` + (w.rain_text ? ` ${w.rain_text}.` : w.rain_soon ? ` ${w.rain_soon}가 있으니 우산을 챙기세요.` : " 비는 안 와요.");
 }
 
-const srcGoogleNews = (query, hl) => gnewsOnce(query, hl, 3500).catch(() => gnewsOnce(query, hl, 2500));
+// 뉴스: 구글 뉴스 RSS 먼저, 실패하거나 비면 빙 뉴스 RSS로 대신한다(키 없음).
+// 구글이 연달아 실패하면 10분 동안은 건너뛰고 바로 빙으로 간다(같은 Worker 인스턴스 안에서만, KV 안 씀).
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+let gnewsSkipUntil = 0;
+const srcGoogleNews = async (query, hl) => {
+  if (Date.now() >= gnewsSkipUntil) {
+    try {
+      const a = await gnewsOnce(query, hl, 3500);
+      if (a.length) return a;
+    } catch (e) {
+      gnewsSkipUntil = Date.now() + 10 * 60e3;
+      console.log("gnews", e?.message);
+    }
+  }
+  return bingNews(query, hl, 4000);
+};
 async function gnewsOnce(query, hl, ms = 4000) {
   const gl = { ko: "KR", ja: "JP", fr: "FR", uk: "UA", en: "US", de: "DE", es: "ES", zh: "TW" }[hl] || "US";
-  const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(query + " when:1d")}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`, {}, ms);
+  const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(query + " when:1d")}&hl=${hl}&gl=${gl}&ceid=${gl}:${hl}`, { headers: { "user-agent": BROWSER_UA, "accept-language": hl } }, ms);
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 12).map(m => {
     const g = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [])[1] || "";
     return { src: "뉴스", title: strip(g("title").replace(/<!\[CDATA\[|\]\]>/g, "")), url: strip(g("link")),
       site: strip(g("source")), time: new Date(g("pubDate")).toISOString() };
   });
+}
+async function bingNews(query, hl, ms = 4000) {
+  const cc = { ko: "KR", ja: "JP", fr: "FR", uk: "UA", en: "US", de: "DE", es: "ES", zh: "TW" }[hl] || "US";
+  const xml = await getText(`https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss&qft=interval%3d%227%22&setlang=${hl}&cc=${cc}`, { headers: { "user-agent": BROWSER_UA, "accept-language": hl } }, ms);
+  const dayAgo = Date.now() - 36 * 3600e3;
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => {
+    const g = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [])[1] || "";
+    let url = strip(g("link"));
+    try { const u = new URL(url).searchParams.get("url"); if (u) url = u; } catch {}
+    const t = Date.parse(g("pubDate"));
+    return { src: "뉴스", title: strip(g("title").replace(/<!\[CDATA\[|\]\]>/g, "")), url, site: strip(g("News:Source")), time: isNaN(t) ? null : new Date(t).toISOString() };
+  }).filter(x => x.title && x.url && x.time && Date.parse(x.time) > dayAgo).slice(0, 12);
 }
 
 // 자유 라이선스 대표 사진만(위키백과 pilicense=free). 지금 찍은 사진이 아니라 자료 사진으로 표시한다.
@@ -933,6 +960,7 @@ async function healthCheck(env) {
   const checks = {
     weather: () => srcWeather(seoul).then(w => w && typeof w.temp === "number"),
     news: () => srcGoogleNews("서울", "ko").then(a => a.length > 0),
+    news_google: () => gnewsOnce("서울", "ko", 5000).then(a => a.length > 0 || "fail: empty").catch(e => "참고: " + String(e?.message || e).slice(0, 80)),
     seoul_crowd: () => (env.SEOUL_KEY ? srcSeoul(env, "강남역").then(a => a.length > 0) : "키 없음"),
     bus: () => (env.BUS_KEY ? busCall(env, "getStationByName", "stSrch=" + encodeURIComponent("서울역")).then(a => a.length > 0) : "키 없음"),
     subway: () => (env.SEOUL_SUBWAY_KEY ? srcSubway(env, "서울").then(a => !!a) : "키 없음"),
@@ -942,7 +970,7 @@ async function healthCheck(env) {
   };
   const out = { at: new Date().toISOString(), ok: true, checks: {} };
   await Promise.all(Object.entries(checks).map(async ([k, f]) => {
-    try { const r = await f(); out.checks[k] = r === true ? "ok" : r === "키 없음" ? r : "fail: empty"; }
+    try { const r = await f(); out.checks[k] = r === true ? "ok" : r === "키 없음" || String(r).startsWith("참고") ? r : "fail: empty"; }
     catch (e) { out.checks[k] = "fail: " + String(e?.message || e).slice(0, 160); }
     if (String(out.checks[k]).startsWith("fail")) out.ok = false;
   }));
