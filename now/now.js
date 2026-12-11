@@ -68,7 +68,7 @@ function camPlay(b){const box=b.closest('.card').querySelector('.camv'),u=b.data
   const go=()=>{if(!window.Hls||!Hls.isSupported()){box.innerHTML=`<p class="note"><a href="${E(u)}" target="_blank" rel="noopener">새 창에서 영상 열기</a></p>`;return}const h=new Hls();h.loadSource(u);h.attachMedia(v)};
   if(window.Hls)go();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';s.onload=go;s.onerror=go;document.head.appendChild(s)}}
 function ticketCard(a){const t=a.tickets;if(!t||!t.links||!t.links.length||!API)return'';
-  return `<div class="card"><h2>티켓·투어 알아보기</h2><div class="links">${t.links.map(l=>`<a href="${E(API+l.path)}" target="_blank" rel="noopener${t.aff?' sponsored':''}">${E(l.name)}에서 보기</a>`).join('')}</div>${t.aff?'<p class="note">제휴 링크예요. 예매하면 지금거기가 수수료를 받을 수 있어요.</p>':''}</div>`}
+  return `<div class="card"><h2>티켓·투어 알아보기</h2><div class="links">${t.links.map(l=>`<a href="${E(API+l.path)}" target="_blank" rel="noopener${t.aff?' sponsored':''}">${E(l.name)}에서 보기</a>`).join('')}</div>${t.aff?'<p class="note">제휴 링크예요.</p>':''}</div>`}
 function factCards(a){
   let h=cctvCard(a.cctv);
   const cr=a.crowd;
