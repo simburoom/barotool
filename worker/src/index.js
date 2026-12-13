@@ -72,7 +72,7 @@ function geogiText(s) {
     .replaceAll(SRC + "/now/", `https://${GEOGI}/`)
     .replaceAll('"/now/', '"/').replaceAll("'/now/", "'/").replaceAll("`/now/", "`/")
     .replace("API=c.url.replace(/\\/$/,'')", "API=location.origin")
-    .replace(/<meta name="naver-site-verification"[^>]*>\n?/, "")
+    .replace(/<meta name="naver-site-verification"[^>]*>/, '<meta name="naver-site-verification" content="0cbfc031c36ff54c10f9f3511ecfa1033c323a83" />')
     .replace(/<header>.*?<\/header>/, '<header><a href="/">지금거기</a><span>지금 거기 어때?</span></header>')
     .replace("지금 현장 검색 - 지금 가도 돼?", "지금거기 - 지금 가도 돼?").replace("지금 현장 검색 - 어디든", "지금거기 - 어디든")
     .replace("<h1>지금 현장 검색</h1>", "<h1>지금거기 · 지금 현장 검색</h1>")
