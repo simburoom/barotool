@@ -208,7 +208,9 @@ async function getText(url, opt = {}, ms = 5000) {
   return r.text();
 }
 const strip = s => String(s || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+  .replace(/&#(x[0-9a-f]+|\d+);/gi, (m, c) => { const n = c[0].toLowerCase() === "x" ? parseInt(c.slice(1), 16) : +c; return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m; })
+  .replace(/\s+/g, " ").trim();
 const cut = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s);
 
 // ---------- 소스별 수집기 ----------
