@@ -17,8 +17,16 @@ def faqhtml(path):
     if not items: return ""
     return "<h2>자주 묻는 질문</h2>"+"".join(f'<div class="card"><b>Q. {q}</b><p>{a}</p></div>' for q,a in items)
 
+PROMO_PAGES={"juhyu/","hourly/","salary/","severance/","annual-leave/"}
+def promohtml(path):
+    if path not in PROMO_PAGES: return ""
+    return ('<div class="card" style="border:2px solid #f1c40f"><b>사장님이세요? 알바·직원 급여를 매달 손으로 계산하고 계신다면</b>'
+            '<p>시급과 근무시간만 넣으면 주휴수당까지 자동으로 계산되는 급여대장 엑셀을 만들어 드려요. 2027 최저시급 반영.</p>'
+            '<p><a href="https://kmong.com/gig/911271" target="_blank" rel="noopener">크몽에서 급여대장 엑셀 보기 →</a></p>'
+            '<p class="note">바로툴 운영자가 크몽에서 직접 판매하는 상품이에요(자기 상품 홍보).</p></div>')
+
 def page(path,title,desc,body,script=""):
-    body=body+faqhtml(path)
+    body=body+promohtml(path)+faqhtml(path)
     canon=SITE+"/"+path
     html=f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
