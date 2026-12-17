@@ -9,7 +9,15 @@
 <div class="card"><label>월 납입액 (원)</label><input id="m" inputmode="numeric" value="500000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="3.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="12"></div></div>
 <div class="row"><div><label>이자 방식</label><select id="k"><option value="s">단리</option><option value="c">월복리</option></select></div><div><label>과세</label><select id="t"><option value="0.154">일반과세 15.4%</option><option value="0.014">세금우대 1.4%</option><option value="0">비과세</option></select></div></div><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><div>만기 세후 수령액</div><div class="big" id="r1"></div><table id="tb"></table></div>
-<h2>계산 방법</h2><p>단리 적금 이자 = 월 납입액 × 연 금리 × n(n+1)/2 ÷ 12. 월복리는 매달 이자가 원금에 붙어요. 이자소득세는 일반과세 기준 15.4%(소득세 14% + 지방소득세 1.4%)예요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 적금 금리 5%면 이자도 5%인가요?</b><p>아니요. 적금은 매달 넣은 돈이 예치된 기간만큼만 이자가 붙어서, 12개월 적금의 실제 이자는 연 금리의 절반 정도예요.</p></div><div class="card"><b>Q. 비과세 적금은 누가 가입할 수 있나요?</b><p>만 65세 이상, 장애인 등 조건에 맞는 사람만 비과세종합저축으로 가입할 수 있어요.</p></div></main>
+<h2>계산 방법</h2><p>단리 적금 이자 = 월 납입액 × 연 금리 × n(n+1)/2 ÷ 12. 월복리는 매달 이자가 원금에 붙어요. 이자소득세는 일반과세 기준 15.4%(소득세 14% + 지방소득세 1.4%)예요.</p><h2>월 50만 원, 연 3.5%, 12개월 적금 예시</h2>
+<table><tr><td>원금</td><td>6,000,000원</td></tr><tr><td>세전 이자 (단리)</td><td>500,000 × 3.5% × (12×13÷2) ÷ 12 ≒ 113,750원</td></tr><tr><td>이자 세금 15.4%</td><td>17,510원</td></tr><tr><td><b>만기 수령액</b></td><td><b>약 6,096,240원</b></td></tr></table>
+<p>연 3.5%라고 해서 600만 원의 3.5%인 21만 원이 나오지 않아요. 첫 달에 넣은 돈은 12개월, 마지막 달에 넣은 돈은 1개월만 이자가 붙기 때문에 실제 이자는 그 절반 정도예요.</p>
+<h2>예금과 적금, 뭐가 나을까요?</h2>
+<p>목돈이 이미 있다면 같은 금리에서는 예금이 이자를 더 많이 줘요. 600만 원을 연 3.5% 1년 예금에 넣으면 세전 이자는 21만 원이에요. 적금은 목돈이 없을 때 매달 돈을 모으는 습관을 만드는 상품이라, 금리 숫자만 보고 비교하면 안 돼요.</p>
+<h2>우대금리 확인하기</h2>
+<p>광고하는 최고 금리는 보통 급여이체, 카드 사용, 자동이체, 마케팅 동의 같은 조건을 모두 채웠을 때의 금리예요. 기본금리와 우대 조건을 따로 확인하고, 내가 실제로 채울 수 있는 금리를 계산기에 넣어 보세요. 월 납입 한도가 작은 고금리 적금은 금리가 높아도 받는 이자 금액이 작을 수 있어요.</p>
+<h2>세금을 줄이는 방법</h2>
+<p>일반 이자에는 15.4%가 붙지만 조합 예탁금(1.4%), 비과세종합저축(대상자만), ISA 계좌처럼 세금이 적거나 없는 상품도 있어요. 조건에 맞는지 은행에 확인해 보세요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 적금 금리 5%면 이자도 5%인가요?</b><p>아니요. 적금은 매달 넣은 돈이 예치된 기간만큼만 이자가 붙어서, 12개월 적금의 실제 이자는 연 금리의 절반 정도예요.</p></div><div class="card"><b>Q. 비과세 적금은 누가 가입할 수 있나요?</b><p>만 65세 이상, 장애인 등 조건에 맞는 사람만 비과세종합저축으로 가입할 수 있어요.</p></div></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const m=V('m'),r=V('r')/100,n=V('n'),tx=+document.getElementById('t').value;let it;if(document.getElementById('k').value==='s'){it=m*r*n*(n+1)/2/12}else{const i=r/12;let b=0;for(let k=0;k<n;k++)b=(b+m)*(1+i);it=b-m*n}
 const tax=Math.floor(it*tx/10)*10;document.getElementById('r1').textContent=W(m*n+it-tax);document.getElementById('tb').innerHTML=`<tr><td>원금</td><td>${W(m*n)}</td></tr><tr><td>세전 이자</td><td>${W(it)}</td></tr><tr><td>이자 세금</td><td>${W(tax)}</td></tr>`;document.getElementById('out').hidden=false}</script>
