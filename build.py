@@ -136,7 +136,7 @@ page("", "바로툴 - 지금 현장 검색(실시간 인파·날씨·대기줄) 
  '''<h1>지금 현장 검색과 무료 계산기</h1><p class="sub">어디든 지금 상황을 바로 확인하고, 2026년 요율 기준 계산기도 회원가입 없이 쓰세요.</p>
 <div class="list"><a href="/now/"><b>지금 현장 검색 <span style="font-size:12px;color:#c0392b">NEW</span></b>어디든 검색하면 지금 날씨·인파·줄·교통 상황을 한눈에</a>
 <a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
-<a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
+<a href="/payroll-template/"><b>급여대장 엑셀 양식 (무료)</b>2027 최저시급 10,700원, 주휴수당 자동 계산</a><a href="/excel-formula-errors/"><b>엑셀 수식 오류 해결법</b>#N/A, #VALUE!, #REF! 원인과 해결 수식</a><a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
 <a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
 <a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
 <a href="/annual-leave/"><b>연차 계산기</b>입사일로 올해 연차 일수 확인</a>
@@ -271,7 +271,9 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>6. 이용 한도 관리</h2><p>지금 현장 검색은 과도한 사용을 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 하루 검색 횟수만 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 현재 방문자 글은 받지 않습니다. 잘못된 정보 신고나 게시 중단 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
 <h2>7. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 10일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-now.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","payroll-template/","excel-formula-errors/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("ads.txt").write_text("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n")
 pathlib.Path("CNAME").write_text("barotool.kr\n")
+
+# payroll-template/ 와 excel-formula-errors/ 는 손으로 쓴 정적 페이지(이 스크립트가 만들지 않음)
