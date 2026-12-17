@@ -24,7 +24,10 @@ GUIDE={
 <p><b>4. 국민연금 상한.</b> 국민연금은 기준소득월액 상한까지만 매기기 때문에 월급이 아주 높으면 연금 공제액은 더 늘지 않아요.</p>
 <h2>급여명세서 볼 때 확인할 점</h2>
 <p>명세서의 '지급 합계'에서 '공제 합계'를 뺀 금액이 통장에 들어오는 돈이에요. 이 계산기와 몇천 원 차이는 간이세액표 구간 차이라 정상이지만, 수만 원 이상 차이가 나면 비과세 처리, 부양가족 신고, 건강보험 정산분(매년 4월 전후)이 반영됐는지 확인해 보세요.</p>''',
-"juhyu/":'''<h2>주휴수당 계산 예시</h2>
+"juhyu/":'''<h2>2027년 최저시급 10,700원 기준 (2027년 1월 1일부터)</h2>
+<table><tr><td>주 15시간</td><td>주휴 3시간 → 월 약 837,000원</td></tr><tr><td>주 20시간</td><td>주휴 4시간 → 월 약 1,116,000원</td></tr><tr><td>주 30시간</td><td>주휴 6시간 → 월 약 1,673,000원</td></tr><tr><td>주 40시간</td><td>209시간 → 월 2,236,300원</td></tr></table>
+<p>2027년 최저시급은 10,700원으로 2026년보다 380원(3.7%) 올라요. 위 계산기의 시급 칸에 10,700을 넣으면 2027년 기준으로 계산돼요. 알바 급여를 엑셀로 관리한다면 <a href="/payroll-template/">급여대장 무료 양식(2027 반영)</a>을 받아 쓰세요.</p>
+<h2>주휴수당 계산 예시</h2>
 <table><tr><td>시급 10,320원 · 주 15시간</td><td>주휴 3시간 → 주 30,960원 · 월 약 134,500원</td></tr><tr><td>시급 10,320원 · 주 20시간</td><td>주휴 4시간 → 주 41,280원 · 월 약 179,400원</td></tr><tr><td>시급 12,000원 · 주 30시간</td><td>주휴 6시간 → 주 72,000원 · 월 약 312,900원</td></tr><tr><td>시급 10,320원 · 주 40시간</td><td>주휴 8시간 → 주 82,560원</td></tr></table>
 <p>주 20시간 일하는 아르바이트라면 주휴수당만으로 한 달에 약 18만 원이 더해져요. 월 급여를 계산할 때 주휴수당을 빼먹으면 최저임금 위반이 될 수 있으니 사장님과 근로자 모두 꼭 확인하세요.</p>
 <h2>주휴수당을 받는 세 가지 조건</h2>
@@ -47,7 +50,10 @@ GUIDE={
 <p><b>퇴사일 정하기.</b> 퇴직금은 마지막 근무일 다음 날을 퇴사일로 계산해요. 1년에서 하루라도 모자라면 퇴직금이 없으니, 1년 근무 직전이라면 날짜를 꼭 확인하세요.</p>
 <p><b>퇴직연금 가입 여부.</b> 회사가 확정기여형(DC) 퇴직연금에 가입돼 있다면 이 계산 방식이 아니라 회사가 매년 넣은 부담금과 운용 수익이 퇴직급여가 돼요. 확정급여형(DB)은 이 계산 방식과 같아요.</p>
 <p><b>지급 기한.</b> 퇴사 후 14일 안에 받아야 하고, 늦으면 연 20% 지연이자가 붙어요. 퇴직금은 개인형 퇴직연금(IRP) 계좌로 받는 것이 원칙이고, 바로 찾으면 퇴직소득세를 내요.</p>''',
-"hourly/":'''<h2>근무시간별 월 환산 예시 (2026년 최저시급 10,320원)</h2>
+"hourly/":'''<h2>2027년 최저시급 10,700원 기준 (2027년 1월 1일부터)</h2>
+<table><tr><td>주 15시간</td><td>주휴 3시간 → 월 약 837,000원</td></tr><tr><td>주 20시간</td><td>주휴 4시간 → 월 약 1,116,000원</td></tr><tr><td>주 30시간</td><td>주휴 6시간 → 월 약 1,673,000원</td></tr><tr><td>주 40시간</td><td>209시간 → 월 2,236,300원</td></tr></table>
+<p>2027년 최저시급은 10,700원으로 2026년보다 380원(3.7%) 올라요. 위 계산기의 시급 칸에 10,700을 넣으면 2027년 기준으로 계산돼요. 알바 급여를 엑셀로 관리한다면 <a href="/payroll-template/">급여대장 무료 양식(2027 반영)</a>을 받아 쓰세요.</p>
+<h2>근무시간별 월 환산 예시 (2026년 최저시급 10,320원)</h2>
 <table><tr><td>주 15시간</td><td>(15 + 3) × 4.345 ≒ 78.2시간 → 월 약 807,000원</td></tr><tr><td>주 20시간</td><td>(20 + 4) × 4.345 ≒ 104.3시간 → 월 약 1,076,000원</td></tr><tr><td>주 30시간</td><td>(30 + 6) × 4.345 ≒ 156.4시간 → 월 약 1,614,000원</td></tr><tr><td>주 40시간</td><td>209시간 → 월 2,156,880원</td></tr></table>
 <p>금액에는 주휴수당이 들어가 있어요. 주 15시간 미만이면 주휴시간이 없어서 일한 시간만큼만 계산돼요.</p>
 <h2>월급이 최저임금을 넘는지 확인하는 법</h2>
@@ -136,7 +142,7 @@ page("", "바로툴 - 지금 현장 검색(실시간 인파·날씨·대기줄) 
  '''<h1>지금 현장 검색과 무료 계산기</h1><p class="sub">어디든 지금 상황을 바로 확인하고, 2026년 요율 기준 계산기도 회원가입 없이 쓰세요.</p>
 <div class="list"><a href="/now/"><b>지금 현장 검색 <span style="font-size:12px;color:#c0392b">NEW</span></b>어디든 검색하면 지금 날씨·인파·줄·교통 상황을 한눈에</a>
 <a href="/salary/"><b>월급 실수령액 계산기</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
-<a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
+<a href="/payroll-template/"><b>급여대장 엑셀 양식 (무료)</b>2027 최저시급 10,700원, 주휴수당 자동 계산</a><a href="/excel-formula-errors/"><b>엑셀 수식 오류 해결법</b>#N/A, #VALUE!, #REF! 원인과 해결 수식</a><a href="/juhyu/"><b>주휴수당 계산기</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
 <a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
 <a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
 <a href="/annual-leave/"><b>연차 계산기</b>입사일로 올해 연차 일수 확인</a>
@@ -163,7 +169,7 @@ function go(){let a=V('amt');if(document.getElementById('mode').value==='y')a=a/
 document.getElementById('net').textContent=W(r.net);const rows=[['국민연금',r.pension],['건강보험',r.health],['장기요양',r.ltc],['고용보험',r.employ],['소득세',r.tax],['지방소득세',r.local],['공제 합계',r.total]];
 document.getElementById('tb').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${W(v)}</td></tr>`).join('');document.getElementById('out').hidden=false;}''')
 
-page("juhyu/", "주휴수당 계산기 2026 - 최저시급 10,320원 기준 | 바로툴",
+page("juhyu/", "주휴수당 계산기 2026·2027 - 2027 최저시급 10,700원 | 바로툴",
  "주 15시간 이상 일하면 받는 주휴수당을 계산합니다. 2026년 최저시급 10,320원 기준, 월 환산액까지.",
  '''<h1>주휴수당 계산기</h1><p class="sub">1주 소정근로시간이 15시간 이상이면 주휴수당을 받아요.</p>
 <div class="card"><div class="row"><div><label>시급 (원)</label><input id="hw" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="20"></div></div>
@@ -208,7 +214,7 @@ function go(){const s=new Date(document.getElementById('s').value),e=new Date(do
 if(y<1){d=Math.min(Math.max(m,0),11);info='1년 미만 월 단위 연차'}else{d=Math.min(15+Math.floor((y-1)/2),25);info='근속 '+y+'년차 이상 연차'}
 document.getElementById('r1').textContent=d+'일';document.getElementById('tb').innerHTML=`<tr><td>근속 개월</td><td>${m}개월</td></tr><tr><td>구분</td><td>${info}</td></tr>`;document.getElementById('out').hidden=false}''')
 
-page("hourly/", "시급 월급 변환 계산기 2026 - 주휴 포함 월 환산 | 바로툴",
+page("hourly/", "시급 월급 변환 계산기 2026·2027 - 2027 최저월급 2,236,300원 | 바로툴",
  "시급을 주휴수당 포함 월급으로, 월급을 시급으로 바꿔 계산합니다. 주 40시간이면 월 209시간 기준.",
  '''<h1>시급 ↔ 월급 변환 계산기</h1><p class="sub">주휴시간을 포함한 월 소정근로시간으로 환산해요. 2026년 최저시급 10,320원이면 주 40시간 기준 월 2,156,880원이에요.</p>
 <div class="card"><label>변환 방향</label><select id="md"><option value="h">시급 → 월급</option><option value="m">월급 → 시급</option></select>
@@ -271,7 +277,9 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>6. 이용 한도 관리</h2><p>지금 현장 검색은 과도한 사용을 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 하루 검색 횟수만 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 현재 방문자 글은 받지 않습니다. 잘못된 정보 신고나 게시 중단 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
 <h2>7. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 10일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-now.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","about/","contact/","privacy/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","payroll-template/","excel-formula-errors/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("ads.txt").write_text("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n")
 pathlib.Path("CNAME").write_text("barotool.kr\n")
+
+# payroll-template/ 와 excel-formula-errors/ 는 손으로 쓴 정적 페이지(이 스크립트가 만들지 않음)
