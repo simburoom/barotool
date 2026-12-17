@@ -9,7 +9,15 @@
 <div class="card"><label>계산 방식</label><select id="md"><option value="t">합계금액에서 나누기 (VAT 포함 금액 입력)</option><option value="s">공급가액에 더하기 (VAT 별도 금액 입력)</option></select>
 <label>금액 (원)</label><input id="a" inputmode="numeric" value="110000"><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><table id="tb"></table></div>
-<h2>계산 방법</h2><p>공급가액 = 합계금액 ÷ 1.1 (원 단위 내림 후 나머지를 부가세로), 부가세 = 공급가액 × 10%.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 간이과세자도 부가세 10%인가요?</b><p>간이과세자는 업종별 부가가치율을 곱해 실제로 내는 세금이 더 적어요. 이 계산기는 일반과세 10% 기준이에요.</p></div><div class="card"><b>Q. 견적서 금액이 VAT 포함인지 어떻게 아나요?</b><p>보통 '부가세 별도' 또는 'VAT 포함'이라고 적혀 있어요. 표시가 없으면 소비자 가격은 포함, 사업자 간 견적은 별도인 경우가 많아요.</p></div></main>
+<h2>계산 방법</h2><p>공급가액 = 합계금액 ÷ 1.1 (원 단위 내림 후 나머지를 부가세로), 부가세 = 공급가액 × 10%.</p><h2>계산 예시</h2>
+<table><tr><td>합계 110,000원 (VAT 포함)</td><td>공급가액 100,000원 + 부가세 10,000원</td></tr><tr><td>합계 55,000원</td><td>공급가액 50,000원 + 부가세 5,000원</td></tr><tr><td>합계 1,234,567원</td><td>공급가액 1,122,333원 + 부가세 112,234원</td></tr><tr><td>공급가액 3,000,000원 (VAT 별도)</td><td>부가세 300,000원 → 합계 3,300,000원</td></tr></table>
+<p>합계가 11로 딱 나누어떨어지지 않으면 공급가액을 원 단위에서 내리고 나머지를 부가세로 잡아요. 세금계산서 실무에서 가장 흔한 처리 방식이에요.</p>
+<h2>세금계산서·영수증 쓸 때 주의할 점</h2>
+<p><b>견적서와 계약서에 'VAT 별도'인지 'VAT 포함'인지 꼭 적으세요.</b> 1,000만 원짜리 일을 'VAT 별도'로 생각하고 계약했는데 상대가 포함 금액으로 이해하면 90만 원 넘게 차이가 나요.</p>
+<p><b>프리랜서 3.3%와는 다른 세금이에요.</b> 사업자등록이 없는 프리랜서가 받는 돈에서 떼는 3.3%는 소득세(3%)와 지방소득세(0.3%)예요. 부가세는 사업자가 물건이나 서비스를 팔 때 받아서 나라에 대신 내는 세금이에요.</p>
+<p><b>면세 품목은 부가세가 없어요.</b> 가공하지 않은 농·축·수산물, 의료보건 용역, 교육 용역, 도서 등은 면세라 이 계산이 적용되지 않아요.</p>
+<h2>부가세 신고 일정</h2>
+<p>개인 일반과세자는 1년에 두 번, 1월(직전 7~12월분)과 7월(1~6월분) 25일까지 신고·납부해요. 내야 할 세금은 '판매할 때 받은 부가세 − 살 때 낸 부가세'라서, 사업용 지출의 세금계산서와 카드 영수증을 잘 모아 두면 세금이 줄어요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 간이과세자도 부가세 10%인가요?</b><p>간이과세자는 업종별 부가가치율을 곱해 실제로 내는 세금이 더 적어요. 이 계산기는 일반과세 10% 기준이에요.</p></div><div class="card"><b>Q. 견적서 금액이 VAT 포함인지 어떻게 아나요?</b><p>보통 '부가세 별도' 또는 'VAT 포함'이라고 적혀 있어요. 표시가 없으면 소비자 가격은 포함, 사업자 간 견적은 별도인 경우가 많아요.</p></div></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
 <script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');function go(){const a=V('a');let s,v;if(document.getElementById('md').value==='t'){s=Math.floor(a/1.1);v=a-s}else{s=a;v=Math.floor(a*0.1)}
 document.getElementById('tb').innerHTML=`<tr><td>공급가액</td><td>${W(s)}</td></tr><tr><td>부가세</td><td>${W(v)}</td></tr><tr><td>합계</td><td>${W(s+v)}</td></tr>`;document.getElementById('out').hidden=false}</script>
