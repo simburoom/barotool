@@ -957,6 +957,14 @@ async function build(q, env, quick, who, emit) {
 }
 
 // ---------- 자동 점검: 30분마다 각 소스를 확인해 KV에 기록 ----------
+// GitHub 예약 실행(cron)은 몇 시간씩 밀리기 때문에, 토큰이 있으면 20분마다 now-data 워크플로를 직접 깨운다.
+async function dispatchNowData(env, t) {
+  if (!env.GH_DISPATCH_TOKEN || new Date(t).getUTCMinutes() % 20 !== 0) return;
+  const r = await fetch("https://api.github.com/repos/simburoom/barotool/actions/workflows/now.yml/dispatches", { method: "POST",
+    headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "user-agent": "barotool-now", "content-type": "application/json" },
+    body: JSON.stringify({ ref: "main" }), signal: AbortSignal.timeout(8000) });
+  if (r.status !== 204) console.log("dispatch status", r.status);
+}
 async function healthCheck(env) {
   const seoul = { lat: 37.5665, lon: 126.978, timezone: "Asia/Seoul" };
   const checks = {
@@ -989,7 +997,7 @@ export default {
     env = guardKV(env);
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
     else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
-    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
+    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message)), dispatchNowData(env, ev.scheduledTime).catch(e => console.log("dispatch", e?.message))]));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {
