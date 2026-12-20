@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>relay</title><pre id=s>loading</pre>
+<script>
+(async()=>{const s=document.getElementById('s');try{
+const f=new URLSearchParams(location.search).get('f');
+const b=await fetch('https://raw.githubusercontent.com/simburoom/barotool/claude/project-thread-iodk56/media/travel/'+f).then(r=>r.blob());
+s.textContent='got '+b.size;
+window.opener.postMessage({relay:1,name:f,buf:await b.arrayBuffer()},'https://business.facebook.com');
+s.textContent='sent '+b.size;setTimeout(()=>window.close(),500);
+}catch(e){s.textContent='err '+e}})();
+</script>
