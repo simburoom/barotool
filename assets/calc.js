@@ -1,13 +1,21 @@
-// barotool.kr 계산 로직 (2026년 기준). 브라우저와 Node 양쪽에서 사용.
-const R = {
-  year: 2026,
-  pension: 0.0475, pensionMin: 410000, pensionMax: 6590000, // 2026.7~2027.6 기준소득월액
-  health: 0.03595, ltcOfHealth: 0.9448 / 7.19, employ: 0.009,
-  minWage: 10320,
+// barotool.kr 계산 로직 (2026·2027년 기준). 브라우저와 Node 양쪽에서 사용.
+// 출처
+//  2027 최저시급 10,700원: 고용노동부 고시(2026-08-05) moel.go.kr news_seq=19744
+//  2027 국민연금 10%(근로자 5%): 보건복지부 mohw.go.kr mid=a10714060000
+//  2027 건강보험 7.19% 동결: 제15차 건정심(2026-09-08) korea.kr newsId=156780681
+//  2027 장기요양 소득 대비 0.9994%: 제5차 장기요양위원회 korea.kr newsId=148974757
+//  고용보험(실업급여) 근로자 0.9%: 현행값. 2.0%(근로자 1.0%) 인상안은 2026-12-22 기준 미확정이라 넣지 않음
+//  국민연금 기준소득월액 41만~659만: 2027년 6월까지. 7월 이후 값은 고시되면 갱신
+const RATES = {
+  2026: { year: 2026, pension: 0.0475, pensionMin: 410000, pensionMax: 6590000, health: 0.03595, ltcOfHealth: 0.9448 / 7.19, employ: 0.009, minWage: 10320 },
+  2027: { year: 2027, pension: 0.05, pensionMin: 410000, pensionMax: 6590000, health: 0.03595, ltcOfHealth: 0.9994 / 7.19, employ: 0.009, minWage: 10700 },
 };
-const floor10 = (x) => Math.floor(x / 10) * 10;
+// 오늘 날짜에 맞는 기준 연도 (2027년 1월 1일부터 자동으로 2027)
+const currentYear = (d = new Date()) => (d.getFullYear() >= 2027 ? 2027 : 2026);
+const floor10 = (x) => Math.floor(x / 10 + 1e-7) * 10; // 1e-7: 280만×0.9%가 25,199.99…로 떨어지는 부동소수 오차 방지
 
-function insurance(monthly) {
+function insurance(monthly, year = currentYear()) {
+  const R = RATES[year];
   const base = Math.min(Math.max(monthly, R.pensionMin), R.pensionMax);
   const pension = floor10(base * R.pension);
   const health = floor10(monthly * R.health);
@@ -23,46 +31,58 @@ function earnedDeduction(g) {
   if (g <= 1e8) return 12e6 + (g - 45e6) * 0.05;
   return Math.min(14.75e6 + (g - 1e8) * 0.02, 20e6);
 }
-// 간이세액표 작성 기준의 특별소득공제 등 (근사)
+// 근로소득 간이세액표(소득세법 시행령 별표 2, 2026-02-27 개정)의 세액을 재현한다.
+// 특별소득공제 등은 별표 2에 적힌 식, 연금보험료(4.5%, 상한 449만 원)와 근로소득세액공제 한도는
+// 표의 세액과 맞춰 역산한 값. 표가 개정되면 test/calc.test.js 의 표 값부터 바꿀 것.
 function specialDeduction(g, fam) {
-  const [base, r1, r2, r3] = fam >= 3 ? [5e6, 0.07, 0.05, 0.03] : fam === 2 ? [3.6e6, 0.04, 0.015, 0.005] : [3.1e6, 0.04, 0.015, 0.005];
+  const [base, r1, r2, r3] = fam >= 3 ? [5e6, 0.07, 0.05, 0.03] : fam === 2 ? [3.6e6, 0.04, 0.02, 0.01] : [3.1e6, 0.04, 0.015, 0.005];
   let d;
   if (g <= 30e6) d = base + g * r1;
   else if (g <= 45e6) d = base + g * r1 - (g - 30e6) * 0.05;
   else if (g <= 70e6) d = base + g * r2;
-  else if (g <= 120e6) d = base + g * r3;
   else d = base + g * r3;
   if (fam >= 3 && g > 40e6) d += (g - 40e6) * 0.04;
-  return Math.max(d, 0);
+  return d;
 }
 function basicTax(t) {
-  const b = [[14e6,.06,0],[50e6,.15,1.26e6],[88e6,.24,5.76e6],[150e6,.35,15.44e6],[300e6,.38,19.94e6],[500e6,.40,25.94e6],[1e9,.42,35.94e6],[Infinity,.45,65.94e6]];
+  const b = [[14e6,.06,0],[50e6,.15,1.26e6],[88e6,.24,5.76e6],[150e6,.35,15.44e6]];
   for (const [lim, r, d] of b) if (t <= lim) return Math.max(t * r - d, 0);
 }
 function earnedCredit(tax, g) {
-  let c = tax <= 1.3e6 ? tax * 0.55 : 715000 + (tax - 1.3e6) * 0.3;
-  let lim;
-  if (g <= 33e6) lim = 740000;
-  else if (g <= 70e6) lim = Math.max(660000, 740000 - (g - 33e6) * 0.008);
-  else if (g <= 120e6) lim = Math.max(500000, 660000 - (g - 70e6) * 0.005);
-  else lim = Math.max(200000, 500000 - (g - 120e6) * 0.5);
+  const c = tax <= 5e5 ? tax * 0.55 : 275000 + (tax - 5e5) * 0.3;
+  const lim = g <= 55e6 ? 660000 : g <= 70e6 ? Math.max(630000, 660000 - (g - 55e6) * 0.5) : Math.max(500000, 630000 - (g - 70e6) * 0.5);
   return Math.min(c, lim);
 }
-// 월 소득세(간이세액 근사). fam = 본인 포함 공제대상 가족 수
-function incomeTax(monthlyTaxable, fam = 1) {
-  const g = monthlyTaxable * 12;
-  const ins = insurance(monthlyTaxable);
-  const taxBase = g - earnedDeduction(g) - 1.5e6 * fam - ins.pension * 12 - specialDeduction(g, fam);
+function tableTax(mid, fam) {
+  const g = mid * 12;
+  const pension = Math.min(mid, 4490000) * 0.045 * 12;
+  const taxBase = g - earnedDeduction(g) - 1.5e6 * fam - pension - specialDeduction(g, fam);
   if (taxBase <= 0) return 0;
   const t = basicTax(taxBase);
-  const annual = Math.max(t - earnedCredit(t, g), 0);
-  const m = floor10(annual / 12);
+  const m = floor10((t - earnedCredit(t, g)) / 12);
   return m < 1000 ? 0 : m;
 }
+// 월 소득세. fam = 본인 포함 공제대상 가족 수
+function incomeTax(monthlyTaxable, fam = 1) {
+  const m = monthlyTaxable;
+  if (m < 1e7) {
+    const w = m < 1.5e6 ? 5000 : m < 3e6 ? 10000 : 20000; // 표의 구간 폭, 구간 가운데 값으로 계산
+    return tableTax(Math.floor(m / w) * w + w / 2, fam);
+  }
+  const s = tableTax(1e7, fam); // 1,000만 원 초과는 별표 2의 가산식
+  let add = 0;
+  if (m > 87e6) add = 31034600 + (m - 87e6) * 0.45;
+  else if (m > 45e6) add = 13394600 + (m - 45e6) * 0.42;
+  else if (m > 30e6) add = 7394600 + (m - 30e6) * 0.40;
+  else if (m > 28e6) add = 6610600 + (m - 28e6) * 0.98 * 0.40;
+  else if (m > 14e6) add = 1397000 + (m - 14e6) * 0.98 * 0.38;
+  else if (m > 1e7) add = 25000 + (m - 1e7) * 0.98 * 0.35;
+  return floor10(s + add);
+}
 
-function netPay({ monthly, nonTaxable = 200000, family = 1 }) {
+function netPay({ monthly, nonTaxable = 200000, family = 1, year = currentYear() }) {
   const taxable = Math.max(monthly - nonTaxable, 0);
-  const ins = insurance(taxable);
+  const ins = insurance(taxable, year);
   const tax = incomeTax(taxable, family);
   const local = floor10(tax * 0.1);
   const total = ins.pension + ins.health + ins.ltc + ins.employ + tax + local;
@@ -87,5 +107,5 @@ function severance({ start, end, last3Pay, annualBonus = 0, annualLeavePay = 0 }
   return { eligible: true, days, periodDays, avgDaily: Math.round(avgDaily), pay: Math.round(avgDaily * 30 * days / 365) };
 }
 
-const api = { R, insurance, incomeTax, netPay, juhyu, severance };
+const api = { RATES, currentYear, insurance, incomeTax, netPay, juhyu, severance };
 if (typeof module !== 'undefined') module.exports = api; else window.BT = api;

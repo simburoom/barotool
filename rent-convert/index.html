@@ -17,7 +17,7 @@
 <h2>전세와 월세, 어느 쪽이 나을까요?</h2>
 <p>보증금을 맡기는 대신 그 돈을 다른 곳에 두면 얼마를 벌 수 있는지와 비교하면 돼요. 예를 들어 전환율이 4.5%인데 내 돈을 예금에 넣으면 세후 3% 정도라면, 보증금을 늘리고 월세를 줄이는 쪽이 이득이에요. 반대로 대출을 받아 보증금을 올려야 한다면 대출 금리와 전환율을 비교하세요.</p>
 <p>보증금을 늘릴 때는 돌려받지 못할 위험도 함께 커져요. 등기부등본의 선순위 채권, 전세보증금 반환보증 가입 가능 여부, 확정일자를 꼭 확인하세요.</p><h2>자주 묻는 질문</h2><div class="card"><b>Q. 전환율은 얼마로 넣어야 하나요?</b><p>주택임대차보호법상 상한은 한국은행 기준금리에 2%를 더한 값이에요. 실제 시장 전환율은 지역마다 달라서 한국부동산원 전월세전환율 통계를 참고하면 좋아요.</p></div><div class="card"><b>Q. 집주인이 상한보다 높게 요구하면요?</b><p>계약 기간 중 보증금을 월세로 바꿀 때는 법정 상한을 넘는 부분이 무효예요. 새 계약은 당사자 합의에 따라요.</p></div></main>
-<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
-<script src="/assets/calc.js"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
+<footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026·2027년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
+<script src="/assets/calc.js?v=2027a"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
 function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false}</script>
 </body></html>
