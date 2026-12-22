@@ -1,4 +1,4 @@
-import pathlib
+import json, pathlib, subprocess
 SITE="https://barotool.kr"
 
 FAQ={
@@ -128,7 +128,7 @@ def page(path,title,desc,body,script=""):
 <meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
 <title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
-<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/style.css?v=2027a">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5831081788127310" crossorigin="anonymous"></script></head><body>
 <header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
 <main>{body}</main>
@@ -142,6 +142,7 @@ page("", "바로툴 - 지금 현장 검색(실시간 인파·날씨·대기줄) 
  '''<h1>지금 현장 검색과 무료 계산기</h1><p class="sub">어디든 지금 상황을 바로 확인하고, 2027년 요율 기준 계산기도 회원가입 없이 쓰세요.</p>
 <div class="list"><a href="/now/"><b>지금 현장 검색 <span style="font-size:12px;color:#c0392b">NEW</span></b>어디든 검색하면 지금 날씨·인파·줄·교통 상황을 한눈에</a>
 <a href="/salary/"><b>월급 실수령액 계산기 2027</b>4대보험과 소득세를 빼고 실제 받는 돈</a>
+<a href="/salary-table/"><b>2027 연봉 실수령액표 <span style="font-size:12px;color:#c0392b">NEW</span></b>연봉 2,700만 원부터 1억 5천까지 한눈에</a>
 <a href="/payroll-template/"><b>급여대장 엑셀 양식 (무료)</b>2027 최저시급 10,700원, 주휴수당 자동 계산</a><a href="/excel-formula-errors/"><b>엑셀 수식 오류 해결법</b>#N/A, #VALUE!, #REF! 원인과 해결 수식</a><a href="/juhyu/"><b>주휴수당 계산기 2027</b>알바·단시간 근로자 주휴수당과 월 환산액</a>
 <a href="/severance/"><b>퇴직금 계산기</b>입사일·퇴사일과 최근 3개월 급여로 퇴직금 추정</a>
 <a href="/hourly/"><b>시급 ↔ 월급 변환</b>주휴 포함 월 209시간 기준 환산</a>
@@ -164,11 +165,38 @@ page("salary/", "월급 실수령액 계산기 2027·2026 - 4대보험·소득�
 <p class="note">소득세는 2026년 2월 27일 개정된 간이세액표(원천징수 100%) 기준이에요. 2027년에 표가 바뀌면 다시 맞춰요. 자녀 세액공제는 반영하지 않았어요.</p></div>
 <h2>2027년 근로자 부담 요율</h2><table><tr><td></td><td>2027년</td><td>2026년</td></tr><tr><td>국민연금</td><td>5%</td><td>4.75%</td></tr><tr><td>건강보험</td><td>3.595%</td><td>3.595%</td></tr><tr><td>장기요양보험</td><td>건강보험료의 13.90%</td><td>건강보험료의 13.14%</td></tr><tr><td>고용보험</td><td>0.9% (인상안 미확정)</td><td>0.9%</td></tr></table>
 <p class="note">국민연금 기준소득월액은 41만~659만 원(2027년 6월까지). 출처: <a href="https://www.mohw.go.kr/menu.es?mid=a10714060000" rel="noopener">보건복지부 연금개혁 안내</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=156780681" rel="noopener">2027년 건강보험료율</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=148974757" rel="noopener">2027년 장기요양보험료율</a></p>
+<p>연봉별 금액을 한 번에 보려면 <a href="/salary-table/">2027 연봉 실수령액표</a>를 보세요.</p>
 <h2>계산 방법</h2><p>과세 대상 급여(월급 − 비과세액)에 각 요율을 곱해 4대보험을 구하고, 근로소득공제·인적공제·연금보험료공제를 뺀 과세표준에 기본세율을 적용해 연간 소득세를 구한 뒤 12로 나눠요. 지방소득세는 소득세의 10%예요.</p>''',
  '''document.getElementById('yr').value=BT.currentYear();document.getElementById('amt').addEventListener('input',e=>{const v=e.target.value.replace(/[^0-9]/g,'');e.target.value=v?(+v).toLocaleString('ko-KR'):''});
 function go(){let a=V('amt');if(document.getElementById('mode').value==='y')a=a/12;const r=BT.netPay({monthly:a,nonTaxable:V('nt'),family:+document.getElementById('fam').value,year:+document.getElementById('yr').value});
 document.getElementById('net').textContent=W(r.net);const rows=[['국민연금',r.pension],['건강보험',r.health],['장기요양',r.ltc],['고용보험',r.employ],['소득세',r.tax],['지방소득세',r.local],['공제 합계',r.total]];
 document.getElementById('tb').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${W(v)}</td></tr>`).join('');document.getElementById('out').hidden=false;}''')
+
+# 2027 연봉 실수령액표: 숫자는 assets/calc.js 로 계산(node 필요)해 정적 표로 넣고, 조건을 바꾸면 같은 함수로 다시 그린다
+TABLE_JS='''const YS=[];for(let y=2700;y<=6000;y+=100)YS.push(y);for(let y=6500;y<=10000;y+=500)YS.push(y);for(let y=11000;y<=15000;y+=1000)YS.push(y);
+const rowsOf=(B,nt,fam)=>YS.map(y=>{const m=y*1e4/12,a=B.netPay({monthly:m,nonTaxable:nt,family:fam,year:2027}),b=B.netPay({monthly:m,nonTaxable:nt,family:fam,year:2026});return{y,m,total:a.total,net:a.net,diff:Math.round(a.net)-Math.round(b.net),a}});
+const N=n=>Math.round(n).toLocaleString('ko-KR');const rowHtml=r=>`<tr><td>${r.y>=10000?(r.y/10000+'').replace(/\\.(\\d)$/,'억 $1천').replace(/^(\\d+)$/,'$1억'):N(r.y)+'만'}</td><td>${N(r.total)}</td><td><b>${N(r.net)}</b></td><td>${N(r.diff)}</td></tr>`;'''
+def node(expr):
+    out=subprocess.run(["node","-e",f"const B=require('./assets/calc.js');{TABLE_JS}console.log(JSON.stringify({expr}))"],capture_output=True,text=True,check=True).stdout
+    return json.loads(out)
+TROWS=node("rowsOf(B,200000,1)"); THTML="".join(node("rowsOf(B,200000,1).map(rowHtml)"))
+T={x["y"]:x for x in TROWS}
+won=lambda n:f"{round(n):,}원"
+page("salary-table/", "2027 연봉 실수령액표 - 2,700만 원부터 1억 5천까지 월급 | 바로툴",
+ f"2027년 4대보험 요율로 계산한 연봉별 월 실수령액표. 연봉 4,000만 원은 월 {won(T[4000]['net'])}. 부양가족·비과세를 바꿔 보고 2026년과 비교하세요.",
+ f'''<h1>2027 연봉 실수령액표</h1><p class="sub">2027년 요율로 계산한 연봉별 월 실수령액이에요. 처음 표는 부양가족 본인 1명, 식대 월 20만 원 비과세 기준이에요.</p>
+<div class="card"><div class="row"><div><label for="fam">가족 수 (본인 포함)</label><select id="fam"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label for="nt">비과세액 (월)</label><select id="nt"><option value="200000">20만 원</option><option value="0">없음</option><option value="400000">40만 원</option></select></div></div><p class="note">조건을 바꾸면 아래 표가 바로 바뀌어요.</p></div>
+<div class="card"><table class="pay"><thead><tr><th>연봉</th><th>월 공제액</th><th>월 실수령액</th><th>2026 대비</th></tr></thead><tbody id="tb">{THTML}</tbody></table>
+<p class="note">단위: 원. 연봉을 12로 나눈 월급 기준이고 퇴직금·상여금은 넣지 않았어요. 자녀 세액공제는 반영하지 않았어요.</p></div>
+<h2>연봉 4,000만 원이면 무엇이 빠지나요?</h2><table><tr><td>월급 (세전)</td><td>{won(T[4000]["m"])}</td></tr><tr><td>국민연금 (5%)</td><td>{won(T[4000]["a"]["pension"])}</td></tr><tr><td>건강보험 (3.595%)</td><td>{won(T[4000]["a"]["health"])}</td></tr><tr><td>장기요양보험</td><td>{won(T[4000]["a"]["ltc"])}</td></tr><tr><td>고용보험 (0.9%)</td><td>{won(T[4000]["a"]["employ"])}</td></tr><tr><td>소득세 + 지방소득세</td><td>{won(T[4000]["a"]["tax"]+T[4000]["a"]["local"])}</td></tr><tr><td><b>월 실수령액</b></td><td><b>{won(T[4000]["net"])}</b></td></tr></table>
+<h2>2027년에 실수령액이 줄어드는 이유</h2><p>연봉이 그대로라면 2027년 실수령액은 2026년보다 조금 적어요. 국민연금 근로자 몫이 4.75%에서 5%로, 장기요양보험료가 건강보험료의 13.14%에서 13.90%로 오르기 때문이에요. 건강보험료율은 3.595%로 같아요. 연봉 4,000만 원이면 한 달에 {won(-T[4000]["diff"])}, 연봉 6,000만 원이면 {won(-T[6000]["diff"])} 줄어요.</p>
+<p>국민연금은 월 659만 원까지만 매겨서, 그보다 많이 받으면 연금 공제액은 더 늘지 않아요. 이 상한은 2027년 6월까지이고 7월부터 적용할 금액은 아직 고시되지 않았어요.</p>
+<h2>표를 볼 때 주의할 점</h2><p><b>퇴직금 포함 연봉인지 확인하세요.</b> 계약서의 연봉에 퇴직금이 들어 있다면 12가 아니라 13으로 나눈 금액이 월급이에요. 이때는 표보다 적게 받아요.</p>
+<p><b>상여금을 따로 주는 회사</b>는 상여금이 나오는 달과 안 나오는 달의 실수령액이 달라요. 정확한 금액은 <a href="/salary/">월급 실수령액 계산기</a>에 그달 월급을 넣어 확인하세요.</p>
+<p><b>아직 바뀔 수 있는 값이 있어요.</b> 고용보험은 근로자 몫을 1.0%로 올리는 정부안이 나왔지만 2026년 12월 22일 기준으로 확정되지 않아 현행 0.9%로 계산했어요. 소득세는 2026년 2월 27일 개정된 간이세액표(원천징수 100%) 기준이에요.</p>
+<p>함께 쓰면 좋은 계산기: <a href="/salary/">월급 실수령액</a> · <a href="/hourly/">시급·월급 변환</a> · <a href="/severance/">퇴직금</a></p>
+<p class="note">출처: <a href="https://www.mohw.go.kr/menu.es?mid=a10714060000" rel="noopener">보건복지부 연금개혁 안내</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=156780681" rel="noopener">2027년 건강보험료율</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=148974757" rel="noopener">2027년 장기요양보험료율</a>, 소득세법 시행령 별표 2</p>''',
+ TABLE_JS+'''const go=()=>{document.getElementById('tb').innerHTML=rowsOf(BT,+document.getElementById('nt').value,+document.getElementById('fam').value).map(rowHtml).join('')};document.getElementById('fam').onchange=go;document.getElementById('nt').onchange=go;''')
 
 page("juhyu/", "주휴수당 계산기 2026·2027 - 2027 최저시급 10,700원 | 바로툴",
  "주 15시간 이상 일하면 받는 주휴수당을 계산합니다. 2027년 최저시급 10,700원, 2026년 10,320원 기준 월 환산액까지.",
@@ -278,7 +306,7 @@ page("privacy/", "개인정보처리방침 | 바로툴", "바로툴 개인정보
 <h2>6. 이용 한도 관리</h2><p>지금 현장 검색은 과도한 사용을 막기 위해 접속 주소(IP)를 복원할 수 없는 암호화 값으로 바꿔 하루 검색 횟수만 최대 24시간 보관하고, 원래 주소는 저장하지 않습니다. 현재 방문자 글은 받지 않습니다. 잘못된 정보 신고나 게시 중단 요청은 simburoomgo@gmail.com 으로 보내 주세요.</p>
 <h2>7. 변경</h2><p>이 방침이 바뀌면 이 페이지에 공지합니다. 시행일: 2026년 12월 10일.</p></div>''')
 pathlib.Path("robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-now.xml\n")
-urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","payroll-template/","excel-formula-errors/","about/","contact/","privacy/"])
+urls="".join(f"<url><loc>{SITE}/{u}</loc></url>" for u in ["","now/","salary/","salary-table/","juhyu/","severance/","hourly/","annual-leave/","vat/","loan/","savings/","rent-convert/","payroll-template/","excel-formula-errors/","about/","contact/","privacy/"])
 pathlib.Path("sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 pathlib.Path("ads.txt").write_text("google.com, pub-5831081788127310, DIRECT, f08c47fec0942fa0\n")
 pathlib.Path("CNAME").write_text("barotool.kr\n")
