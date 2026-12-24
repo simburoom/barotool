@@ -42,7 +42,10 @@ const NOTICE = abroad => ({ text: "사고·재난 상황은 공식 안내가 가
   links: abroad ? [{ name: "외교부 해외안전여행", url: "https://www.0404.go.kr/" }, { name: "영사콜센터 +82-2-3210-0404", url: "tel:+82232100404" }]
     : [{ name: "국민재난안전포털", url: "https://www.safekorea.go.kr/" }, { name: "기상청 날씨·특보", url: "https://www.weather.go.kr/" }, { name: "긴급 신고 119", url: "tel:119" }] });
 // 인파·안전은 AI가 판정하지 않는다. 이런 표현이 섞인 문장은 내보내지 않는다.
-const JUDGE = /한산|한적|여유로|붐비|북적|혼잡|사람이? ?(많|적|없)|인파가? ?(많|적|없|몰)|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
+// AI가 가끔 '예보'를 '予보'처럼 한자를 섞어 쓴다. 흔한 것은 고치고, 머리말에 그래도 남으면 날씨 문장으로 바꾼다.
+const fixHanja = t => String(t || "").replace(/予(?=[보정약])/g, "예");
+const HANJA = /[一-龥ぁ-ヿ]/;
+const JUDGE = /한산|한적|널널|여유(가|는)? ?(있어|있는|있습|있네|있고|로|롭|예요|입니다|단계|수준)|(사람|인파)[^.]{0,12}여유|붐비|북적|혼잡|사람이? ?(많|적|없)|인파가? ?(많|적|없|몰)|안전해|안전합|안전한 편|위험하지|위험해|위험합/;
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 // KV 무료 한도(쓰기 하루 1,000회) 보호: 쓰기가 실패해도 기능은 계속 돌고, 한도 오류가 나면 10분 동안 쓰기만 건너뛴다.
 let kvOff = 0;
@@ -923,11 +926,13 @@ async function build(q, env, quick, who, emit) {
     so = sum.parsed_output;
     if (so) {
       so.level = "기본 정보";
+      so.headline = fixHanja(so.headline);
+      for (const x of [...(so.tips || []), ...(so.points || [])]) x.text = fixHanja(x.text);
       so.tips = (so.tips || []).filter(t => t.label !== "인파" && t.label !== "안전" && !JUDGE.test(t.text));
       so.points = (so.points || []).filter(x => !JUDGE.test(x.text) && !/([3-9]|\d{2,})일 전|주 전|달 전|개월 전|작년|지난해/.test(x.text));
       // 도로 검색: 머리말은 실제 속도로 만든 문장, 옷차림·우산은 뺀다. 속도 자료가 없으면 없다는 말 대신 소식만 남긴다.
       if (p.road) { so.tips = so.tips.filter(t => t.label !== "옷차림" && t.label !== "우산"); if (got.road) so.headline = got.road.headline; else if (/자료|정보(는|가)? ?(지금 )?없|확인(이|할 수) ?(안|없)/.test(so.headline)) so.headline = `${p.road} 소식을 모았어요.`; }
-      if (JUDGE.test(so.headline)) so.headline = quickAdvice(w) || `${p.place_ko} 지금 소식을 모았어요.`;
+      if (JUDGE.test(so.headline) || HANJA.test(so.headline)) so.headline = quickAdvice(w) || `${p.place_ko} 지금 소식을 모았어요.`;
     }
   }
   // 검색당 사용량 기록(하루 단위): 건수와 토큰 수. /api/health의 usage로 본다.
@@ -957,6 +962,14 @@ async function build(q, env, quick, who, emit) {
 }
 
 // ---------- 자동 점검: 30분마다 각 소스를 확인해 KV에 기록 ----------
+// GitHub 예약 실행(cron)은 몇 시간씩 밀리기 때문에, 토큰이 있으면 20분마다 now-data 워크플로를 직접 깨운다.
+async function dispatchNowData(env, t) {
+  if (!env.GH_DISPATCH_TOKEN || new Date(t).getUTCMinutes() % 20 !== 0) return;
+  const r = await fetch("https://api.github.com/repos/simburoom/barotool/actions/workflows/now.yml/dispatches", { method: "POST",
+    headers: { authorization: "Bearer " + env.GH_DISPATCH_TOKEN, accept: "application/vnd.github+json", "user-agent": "barotool-now", "content-type": "application/json" },
+    body: JSON.stringify({ ref: "main" }), signal: AbortSignal.timeout(8000) });
+  if (r.status !== 204) console.log("dispatch status", r.status);
+}
 async function healthCheck(env) {
   const seoul = { lat: 37.5665, lon: 126.978, timezone: "Asia/Seoul" };
   const checks = {
@@ -989,7 +1002,7 @@ export default {
     env = guardKV(env);
     if (ev.cron === "0 18 * * 1") ctx.waitUntil(refreshThreads(env).catch(e => console.log("threads refresh", e?.message)));
     else if (ev.cron === "10,40 * * * *") ctx.waitUntil(recordHistory(env).catch(e => console.log("history", e?.message)));
-    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message))]));
+    else if (ev.cron === "*/10 * * * *") ctx.waitUntil(Promise.all([new Date(ev.scheduledTime).getUTCMinutes() % 30 >= 10 ? 0 : warmPlaces(env).catch(e => console.log("warm", e?.message)), checkAlerts(env).catch(e => console.log("alerts", e?.message)), dispatchNowData(env, ev.scheduledTime).catch(e => console.log("dispatch", e?.message))]));
     else ctx.waitUntil(healthCheck(env).catch(e => console.log("health", e?.message)));
   },
   async fetch(req, env, ctx) {

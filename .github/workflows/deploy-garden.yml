@@ -1,0 +1,36 @@
+name: deploy-garden-api
+on:
+  push:
+    branches: [main, claude/project-thread-cc01pf]
+    paths: ["garden-api/**", ".github/workflows/deploy-garden.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-garden-api
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: garden-api
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - name: Deploy
+        run: npx wrangler deploy
+      - name: Smoke test
+        run: |
+          sleep 15
+          U=https://garden-numbers.simburoomgo.workers.dev
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$U/api/open" -d '{"c":"ABCD-2345"}')" = 404
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$U/api/put" -d '{"s":"x.y"}')" = 403
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/api/open")" = 405

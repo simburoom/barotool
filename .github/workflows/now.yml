@@ -5,11 +5,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency: now-data
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,3 +37,11 @@ jobs:
               curl -sS -o /dev/null -w "$E %{http_code}\n" -X POST "$E" -H "content-type: application/json; charset=utf-8" -d "$BODY" || true
             done
           fi
+      # GitHub 예약 실행은 몇 시간씩 밀려서, 18분 쉬었다가 스스로 다음 실행을 부른다(공개 저장소라 실행 시간 무료).
+      - name: Next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 1080
+          gh api -X POST repos/${{ github.repository }}/actions/workflows/now.yml/dispatches -f ref=main
