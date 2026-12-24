@@ -259,7 +259,7 @@ function quickAdvice(w) {
   if (!w) return "";
   const t = Math.round(w.temp), f = Math.round(w.feels);
   const feel = f <= 0 ? "많이 추워요" : f <= 5 ? "추워요" : f <= 11 ? "쌀쌀해요" : f <= 17 ? "선선해요" : f <= 23 ? "포근해요" : f <= 28 ? "더워요" : "많이 더워요";
-  return `지금 ${t}도${f !== t ? `(체감 ${f}도)` : ""}로 ${feel}. ${w.wear} 정도가 맞아요.` + (w.rain_text ? ` ${w.rain_text}.` : w.rain_soon ? ` ${w.rain_soon}가 있으니 우산을 챙기세요.` : " 비는 안 와요.");
+  return `지금 ${t}도${f !== t ? `(체감 ${f}도)` : ""}로 ${feel}. ${w.wear}${/까지$/.test(w.wear) ? " 챙기세요" : " 정도가 맞아요"}.` + (w.rain_text ? ` ${w.rain_text}.` : w.rain_soon ? ` ${w.rain_soon}가 있으니 우산을 챙기세요.` : " 비는 안 와요.");
 }
 
 // 뉴스: 구글 뉴스 RSS 먼저, 실패하거나 비면 빙 뉴스 RSS로 대신한다(키 없음).
