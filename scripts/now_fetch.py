@@ -121,6 +121,11 @@ def parks():
             print("queue_times 실패", p["key"], e, file=sys.stderr)
             continue
         rides = [r for land in d.get("lands", []) for r in land.get("rides", [])] + d.get("rides", [])
+        opened = [r for r in rides if r.get("is_open")]
+        # 원본이 전부 0분으로만 오면 대기시간 자료가 없는 것으로 본다(12-25 롯데월드).
+        if len(opened) >= 5 and not any(r.get("wait_time") for r in opened):
+            print("대기시간 전부 0분, 건너뜀", p["key"], file=sys.stderr)
+            continue
         rs = []
         for r in rides:
             low = r["name"].lower()

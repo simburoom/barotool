@@ -28,7 +28,7 @@ def table(kind, rows):
 EVENTS = [
     ("명동 크리스마스", "명동", "크리스마스 시즌 명동 거리에 지금 사람이 얼마나 모였는지 서울시가 발표하는 실시간 수치로 확인하세요. 지금 날씨와 옷차림, 명동역 지하철 도착, 방금 올라온 소식과 영상도 함께 보여 드려요.", "2026-12-27"),
     ("성수 크리스마스", "성수", "크리스마스 시즌 성수동 카페거리와 팝업 주변의 지금 인파를 서울시 실시간 수치로 확인하세요. 날씨와 옷차림, 방금 올라온 소식도 함께 보여 드려요.", "2026-12-27"),
-    ("롯데월드 크리스마스", "롯데월드", "크리스마스 시즌 롯데월드, 지금 가도 될까요? 공원 전체 평균 대기 시간과 운영 중인 놀이기구 수, 지금 날씨와 방금 올라온 소식을 한 화면에서 확인하세요.", "2026-12-27"),
+    ("롯데월드 크리스마스", "롯데월드", "크리스마스 시즌 롯데월드, 지금 가도 될까요? 지금 날씨와 옷차림, 잠실역 지하철 도착, 방금 올라온 소식을 한 화면에서 확인하세요.", "2026-12-27"),
     ("에버랜드 크리스마스", "에버랜드", "크리스마스 시즌 에버랜드, 지금 가도 될까요? 공원 전체 평균 대기 시간과 운영 중인 놀이기구 수, 지금 날씨와 옷차림, 방금 올라온 소식을 한 화면에서 확인하세요.", "2026-12-27"),
     ("보신각 타종행사", "보신각 타종행사", "12월 31일 밤 보신각 주변은 지금 어떤가요? 종각 일대 실시간 인파 수치와 지금 날씨, 옷차림, 지하철 도착, 방금 올라온 소식과 영상을 모아 보여 드려요.", "2027-01-02"),
     ("정동진 해돋이", "정동진 해돋이", "새해 첫날 정동진 해돋이를 보러 가기 전에 지금 날씨와 하늘 상태, 옷차림, 방금 올라온 현장 소식과 영상을 확인하세요.", "2027-01-03"),
@@ -73,20 +73,25 @@ def main():
             continue
         h = get("/api/history?place=" + urllib.parse.quote(name))
         today, yday = h["today"]["rows"], h["yesterday"]["rows"]
-        if len(today) + len(yday) < MIN_ROWS:
+        if kind == "park":  # 평균 0분은 원본에 대기시간이 없는 것이므로 기록으로 쓰지 않는다
+            today, yday = ([r for r in x if r.get("avg")] for x in (today, yday))
+        has_rows = len(today) + len(yday) >= MIN_ROWS
+        if not has_rows and kind != "park":
             continue
         n = html.escape(name)
         url = f"{SITE}/now/{urllib.parse.quote(name)}/"
-        what = "실시간 인파" if kind == "seoul" else "대기 상황"
+        what = "실시간 인파" if kind == "seoul" else "대기 상황" if has_rows else "현장 소식"
         src = "서울시 실시간 도시데이터" if kind == "seoul" else "Queue-Times.com"
         title = f"{n} 지금 사람 많아? {what}·날씨·교통 | 바로툴"
-        desc = f"{n} 지금 가도 될까요? {what}, 지금 날씨와 옷차림, 방금 올라온 소식을 한 화면에서 확인하세요. 30분마다 기록합니다."
+        desc = f"{n} 지금 가도 될까요? {what}, 지금 날씨와 옷차림, 방금 올라온 소식을 한 화면에서 확인하세요." + (" 30분마다 기록합니다." if has_rows else "")
         snap = f'<div class="card"><h2>{n} 오늘 기록</h2>{table(kind, today[-12:]) or "<p class=note>오늘 기록이 곧 쌓여요.</p>"}'
         if yday:
             t = table(kind, yday[-48::4])
             if t:
                 snap += f'<h2 style="margin-top:14px">어제 기록</h2>{t}'
         snap += f'<p class="note">출처: {src} · 30분마다 기록한 수치 그대로예요.</p></div>'
+        if not has_rows:
+            snap = ""
         page(tpl, name, name, title, desc, f"{n} 지금 상황", snap)
         made.append({"name": name, "url": url})
     (ROOT / "now/places.json").write_text(json.dumps({"places": made, "events": events}, ensure_ascii=False), encoding="utf-8")
