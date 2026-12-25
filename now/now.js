@@ -101,7 +101,12 @@ function aiCard(st){
   const photo=hv?`<div class="hero" data-v="${E(vidId)}" style="position:relative;cursor:pointer;margin-bottom:4px"><img src="https://i.ytimg.com/vi/${E(vidId)}/${hv.live?'hqdefault_live':'hqdefault'}.jpg" alt="${name}" style="width:100%;aspect-ratio:16/9;max-height:240px;object-fit:cover;border-radius:10px;display:block;background:#dfe3ea"><span style="position:absolute;left:10px;top:10px;background:${hv.live?'#c53030':'#1d2433'};color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px">${hv.live?'● LIVE 지금 화면':ago(hv.time)+' 영상'}</span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:54px;height:54px;line-height:54px;text-align:center;font-size:22px">▶</span></div><p class="note" style="margin:4px 0 10px">${E(hv.title).slice(0,50)} · ${E(hv.site||'YouTube')}</p>`
     :(!st.loading||!API)?photoHtml((a&&a.photo)||(q&&q.photo),name):'';
   const fq=base.query||'',on=favs().includes(fq);
-  let h=`<div class="card" id="ai">${photo}<h2 style="display:flex;align-items:center;gap:8px"><span style="flex:1">${name} 지금</span><button type="button" class="fav" data-q="${E(fq)}" aria-label="즐겨찾기" title="${on?'즐겨찾기 해제':'즐겨찾기에 추가'}" style="flex:0 0 auto;width:auto;padding:0 4px;margin:0;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:${on?'#e0a100':'#9aa3b2'}">${on?'★':'☆'}</button>${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
+  let h=`<div class="card" id="ai"><h2 style="display:flex;align-items:center;gap:8px"><span style="flex:1">${name} 지금</span><button type="button" class="fav" data-q="${E(fq)}" aria-label="즐겨찾기" title="${on?'즐겨찾기 해제':'즐겨찾기에 추가'}" style="flex:0 0 auto;width:auto;padding:0 4px;margin:0;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:${on?'#e0a100':'#9aa3b2'}">${on?'★':'☆'}</button>${s&&LV[s.level]?`<span class="badge w ${LV[s.level]}">${E(s.level)}</span>`:''}</h2>`;
+  // 스레드 글 요약('지금 현황')을 가장 먼저, 그다음 현장 영상을 보여 준다.
+  const pn=s&&s.posts_now,pr=pn?pn.refs.map(i=>it[i]).filter(Boolean):[];
+  if(pr.length){const t=pr.map(x=>+new Date(x.time)),a1=ago(Math.max(...t)),a2=ago(Math.min(...t));
+    h+=`<div style="background:#e8f3ec;border-radius:12px;padding:12px 14px;margin:0 0 12px"><b style="color:#0f5132;font-size:14px">지금 현황</b><p style="font-size:18px;font-weight:700;margin:4px 0 6px;line-height:1.5">${E(pn.text)}</p><p class="note" style="margin:0">스레드 글 ${pr.length}개를 요약했어요 · ${a1===a2?a1:a2+'~'+a1} · <a href="#posts">글 보기</a></p></div>`}
+  h+=photo;
   const nt=base.notice;
   if(nt){
     h+=`<p style="font-size:17px;font-weight:700;margin:6px 0 10px;line-height:1.45">${E(nt.text)}</p><div class="links">${(nt.links||[]).map(l=>`<a href="${E(l.url)}"${/^https/.test(l.url)?' target="_blank" rel="noopener"':''}>${E(l.name)}</a>`).join('')}</div>`;
@@ -116,16 +121,13 @@ function aiCard(st){
     if(st.loading)h+=`<p class="note" style="margin-top:8px">${st.part?'아래 소식을 바탕으로 정리하는 중…':'방금 올라온 소식과 영상을 더 찾는 중…'}</p>`;
   }
   h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
-  // 스레드 글: 글만 있는 것은 요약 바로 아래에, 사진·영상이 달린 것은 아래쪽에 공식 임베드로 보여 준다.
-  const th=it.filter(x=>x.rel!==false&&x.src==='스레드'&&!x.media).slice(0,5);
-  if(th.length)h+=`<div class="card"><h2>현장에서 방금 올라온 글</h2>${th.map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.site)} · ${ago(x.time)}</small>${E(x.text)}</a>`).join('')}<p class="note">스레드에 공개로 올라온 글이에요. 누르면 원문으로 가요.</p></div>`;
+  // 스레드 글: 미리보기 그림이 있는 글은 옆으로 넘겨 보고, 글만 있는 것은 아래에. 누르면 원문으로 간다(그림은 저장하지 않고 주소만 가리킴).
+  const ths=it.filter(x=>x.rel!==false&&x.src==='스레드'&&/^https:\/\/www\.threads\.(com|net)\//.test(x.url)),pics=ths.filter(x=>x.pic).slice(0,8),th=ths.filter(x=>!x.pic).slice(0,5);
+  if(ths.length)h+=`<div class="card" id="posts"><h2>현장에서 방금 올라온 글</h2>${pics.length?`<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:6px">${pics.map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 160px;text-decoration:none;color:#1d2433;font-size:14px;line-height:1.45"><span style="position:relative;display:block;background:#dfe3ea;border-radius:10px;overflow:hidden;aspect-ratio:4/5"><img src="${E(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" style="width:100%;height:100%;object-fit:cover;display:block">${x.media==='VIDEO'?'<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;line-height:44px;text-align:center;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:18px">▶</span>':''}</span><small class="note" style="display:block;margin:6px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ago(x.time)} · ${E(x.site)}</small><span style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${E(x.text)}</span></a>`).join('')}</div>`:''}${th.map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.site)} · ${ago(x.time)}${x.media==='VIDEO'?' · 영상':x.media?' · 사진':''}</small>${E(x.text)}</a>`).join('')}<p class="note">스레드에 공개로 올라온 글이에요. 누르면 원문으로 가요.</p></div>`;
   h+=factCards(q||a||{})+ticketCard(base);
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
-  // 사진·영상이 달린 스레드 글은 스레드 공식 임베드로 원문 그대로 보여 준다(복제하지 않음).
-  const emb=it.filter(x=>x.rel!==false&&x.src==='스레드'&&x.media&&/^https:\/\/www\.threads\.(com|net)\//.test(x.url)).slice(0,3);
-  if(emb.length)h+=`<div class="card"><h2>사진·영상으로 올라온 글</h2>${emb.map(x=>`<p class="note" style="margin:8px 0 4px">${E(x.site)} · ${ago(x.time)}</p><blockquote class="text-post-media" data-text-post-permalink="${E(x.url)}" data-text-post-version="0" style="margin:0 0 10px;max-width:540px"><a class="post" href="${E(x.url)}" target="_blank" rel="noopener">${E(x.text)}</a></blockquote>`).join('')}</div>`;
-  const src=it.filter(x=>x.rel!==false&&!x.thumb&&!emb.includes(x)&&!th.includes(x)).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  const src=it.filter(x=>x.rel!==false&&!x.thumb&&!ths.includes(x)).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
@@ -156,7 +158,6 @@ function render(q){
   if(!API)for(const p of hits.slice(0,3))h+=parkCard(p,ride)+crowdCard(p)+wxCard(p)+postsCard(p);
   h+=links(clean(q)?q.replace(/\s*(날씨|대기시간|지금|현재|상황)\s*/g,' ').trim()||q:q,hits[0]&&hits[0].tag);
   out.innerHTML=h;
-  if(out.querySelector('blockquote.text-post-media')){const sc=document.createElement('script');sc.async=true;sc.src='https://www.threads.com/embed.js';out.appendChild(sc)}
 }
 function alBtn(a,ok,label){const al=a.alert;if(!al||!ok||!API)return'';return`<button type="button" class="al" data-kind="${E(al.kind)}" data-key="${E(al.key)}" data-name="${E((a.place&&a.place.ko)||al.key)}" style="width:auto;margin:8px 0 0;padding:8px 14px;font-size:14px;background:#fff;color:#0f5132;border:1px solid #0f5132;border-radius:999px;cursor:pointer">🔔 ${label}</button>`}
 function u8(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
