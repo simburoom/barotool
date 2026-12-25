@@ -324,7 +324,7 @@ async function srcBluesky(env, q) {
 
 // 스레드 공식 키워드 검색(최신순, 최근 24시간). 12-25 앱 검수 승인으로 다른 사람의 공개 글도 검색된다.
 // 홍보 글은 미리 빼고, 뉴스가 밀려나지 않게 검색어마다 14개까지만 쓴다. 현장 글인지는 요약 단계(relevant)에서 고른다.
-const TH_AD = /협찬|체험단|공동구매|공구 ?(오픈|진행)|할인 ?코드|특가|무료 ?배송|프로필 ?링크|DM ?(주|문의)|예약 ?문의|상담 ?문의|채용|모집 ?중|팔로우 ?(하|해|@)|저장·공유/i;
+const TH_AD = /협찬|쿠폰|1 ?\+ ?1|할인 ?(중|받|이벤트|가)|이용권|최저가|체험단|공동구매|공구 ?(오픈|진행)|할인 ?코드|특가|무료 ?배송|프로필 ?링크|DM ?(주|문의)|예약 ?문의|상담 ?문의|채용|모집 ?중|팔로우 ?(하|해|@)|저장·공유/i;
 const threadsToken = async env => (env.KV && (await env.KV.get("threads_token"))) || env.THREADS_TOKEN || "";
 async function srcThreads(env, q) {
   const token = await threadsToken(env);
