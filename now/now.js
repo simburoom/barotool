@@ -116,13 +116,16 @@ function aiCard(st){
     if(st.loading)h+=`<p class="note" style="margin-top:8px">${st.part?'아래 소식을 바탕으로 정리하는 중…':'방금 올라온 소식과 영상을 더 찾는 중…'}</p>`;
   }
   h+=wxLine(base.weather)+`<p class="note">${nt?'이 검색은 AI가 요약하지 않고 공개 데이터와 보도 원문만 보여 드려요.':`실시간 공개 데이터를 AI가 정리했어요. ${a&&a.cached?'(최근 15분 내 결과) ':''}중요한 결정 전에는 원문도 확인하세요.`}</p></div>`;
+  // 스레드 글: 글만 있는 것은 요약 바로 아래에, 사진·영상이 달린 것은 아래쪽에 공식 임베드로 보여 준다.
+  const th=it.filter(x=>x.rel!==false&&x.src==='스레드'&&!x.media).slice(0,5);
+  if(th.length)h+=`<div class="card"><h2>현장에서 방금 올라온 글</h2>${th.map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.site)} · ${ago(x.time)}</small>${E(x.text)}</a>`).join('')}<p class="note">스레드에 공개로 올라온 글이에요. 누르면 원문으로 가요.</p></div>`;
   h+=factCards(q||a||{})+ticketCard(base);
   const vids=vid.filter(x=>x!==hv).slice(0,6).map(x=>`<a href="${E(x.url)}" target="_blank" rel="noopener" style="flex:0 0 200px;text-decoration:none;color:#1d2433;font-size:13px"><img src="${E(x.thumb)}" alt="" loading="lazy" style="width:200px;border-radius:10px;display:block">${x.live?'<b style="color:#c53030">● LIVE</b>':`<span class="note">${ago(x.time)}</span>`} ${E(x.title).slice(0,42)}</a>`).join('');
   if(vids)h+=`<div class="card"><h2>지금 영상으로 보기</h2><div style="display:flex;gap:10px;overflow-x:auto">${vids}</div></div>`;
   // 사진·영상이 달린 스레드 글은 스레드 공식 임베드로 원문 그대로 보여 준다(복제하지 않음).
   const emb=it.filter(x=>x.rel!==false&&x.src==='스레드'&&x.media&&/^https:\/\/www\.threads\.(com|net)\//.test(x.url)).slice(0,3);
-  if(emb.length)h+=`<div class="card"><h2>현장에서 방금 올라온 글</h2>${emb.map(x=>`<p class="note" style="margin:8px 0 4px">${E(x.site)} · ${ago(x.time)}</p><blockquote class="text-post-media" data-text-post-permalink="${E(x.url)}" data-text-post-version="0" style="margin:0 0 10px;max-width:540px"><a class="post" href="${E(x.url)}" target="_blank" rel="noopener">${E(x.text)}</a></blockquote>`).join('')}</div>`;
-  const src=it.filter(x=>x.rel!==false&&!x.thumb&&!emb.includes(x)).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
+  if(emb.length)h+=`<div class="card"><h2>사진·영상으로 올라온 글</h2>${emb.map(x=>`<p class="note" style="margin:8px 0 4px">${E(x.site)} · ${ago(x.time)}</p><blockquote class="text-post-media" data-text-post-permalink="${E(x.url)}" data-text-post-version="0" style="margin:0 0 10px;max-width:540px"><a class="post" href="${E(x.url)}" target="_blank" rel="noopener">${E(x.text)}</a></blockquote>`).join('')}</div>`;
+  const src=it.filter(x=>x.rel!==false&&!x.thumb&&!emb.includes(x)&&!th.includes(x)).slice(0,10).map(x=>`<a class="post" href="${E(x.url)}" target="_blank" rel="noopener"><small>${E(x.src)}${x.src==='스레드'&&x.site?' '+E(x.site):''} · ${x.age?E(x.age):x.date_only?'오늘':ago(x.time)}</small>${E(x.title||x.text)}</a>`).join('');
   if(src)h+=`<div class="card"><h2>방금 올라온 소식</h2>${src}</div>`;
   return h;
 }
