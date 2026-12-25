@@ -172,6 +172,7 @@ const SummarySchema = z.object({
   tips: z.array(z.object({ label: z.enum(["옷차림", "우산", "인파", "대기", "교통", "안전", "일정", "대안", "현지 소식"]), text: z.string() })),
   points: z.array(z.object({ text: z.string(), refs: z.array(z.number()) })),
   relevant: z.array(z.number()),
+  posts_now: z.object({ text: z.string(), refs: z.array(z.number()) }),
 });
 
 const SUMMARY_SYSTEM = `너는 그 장소를 잘 아는 친구처럼, 검색한 사람이 지금 결정을 내릴 수 있게 한국어로 알려주는 '지금 현장' 안내자다. 말투는 친근한 해요체.
@@ -186,8 +187,9 @@ const SUMMARY_SYSTEM = `너는 그 장소를 잘 아는 친구처럼, 검색한 
   · 교통: 주어진 '주변 도로 실시간 속도'가 있으면 어느 도로가 막히고 어느 도로가 그나마 원활한지 도로 이름과 속도로 답한다(차로 가는 사람 기준, 더 원활한 쪽을 권한다). 그 밖에는 주어진 지하철·버스 실시간 도착 정보나, 6시간 안에 올라온 통제·사고·정체 소식이 있을 때만. '평소에도 막히는 편이니 여유 있게 출발하세요' 같은 일반론은 쓰지 않는다. 실시간 근거가 없으면 교통 항목을 만들지 않는다.
   · 현지 소식·일정: 최근 보도가 있을 때만.
 - points: 0~3개. 48시간 안의 소식만 쓴다(이틀 넘은 소식, '시점 미상' 자료는 지금 소식처럼 쓰지 않는다). 근거가 된 최신 소식을 한 줄씩, 끝에 '(N분 전)' 같은 시점을 붙이고 refs에 자료 번호. 날씨 수치만 되풀이하는 줄은 쓰지 않는다.
-- relevant: 검색한 장소의 지금 상황과 실제로 관련 있는 자료 번호만(이름만 겹치는 무관한 기사 제외). 그 장소를 비추는 라이브캠·현장 라이브 영상은 포함한다. 스레드 글은 오늘 그 장소에 있거나 방금 다녀온 사람이 현장 모습(줄, 사람, 날씨, 행사, 교통, 영업)을 쓴 글만 넣고, 홍보·정보 모음·카드뉴스·지난 여행 후기·질문·이름만 나오는 글은 뺀다.
-- 인파와 안전은 네가 판정하지 않는다. '한산하다', '붐빈다', '안전하다', '위험하다' 같은 평가를 headline·tips·points 어디에도 쓰지 않고, tips에 '인파'·'안전' 항목을 만들지 않는다. 공식 인파 수치는 화면에 원본 그대로 따로 표시된다. level은 항상 '기본 정보'로 둔다.
+- relevant: 검색한 장소의 지금 상황과 실제로 관련 있는 자료 번호만(이름만 겹치는 무관한 기사 제외). 그 장소를 비추는 라이브캠·현장 라이브 영상은 포함한다. 스레드 글은 오늘 그 장소에 있거나 방금 다녀온 사람이 현장 모습(줄, 사람, 날씨, 행사, 교통, 영업)을 쓴 글만 넣고, 홍보·정보 모음·카드뉴스·지난 여행 후기·질문·이름만 나오는 글은 뺀다. '실시간 명동 상황… 오지 마세요'처럼 짧아도 지금 현장을 말하는 글은 넣는다.
+- posts_now: relevant에 넣은 스레드 글 가운데 최근 3시간 안의 글만 모아, 거기 있는 사람들이 지금 뭐라고 하는지 1~3문장(150자 이내)으로 전한다. 반드시 "방금 올라온 글에 따르면"으로 시작하고, 모든 문장을 '~라는 글이 올라왔어요', '~라고 해요'처럼 전하는 말투로 끝낸다. 글에 실제로 있는 구체적 내용(어디에 줄이 있는지, 무엇을 보러 왔는지, 얼마나 기다렸는지)을 우선하고, 글에 없는 평가·추측·숫자는 보태지 않는다. 여러 글이 서로 다르면 둘 다 전한다. 아이디·이름 등 글쓴이를 알 수 있는 말과 욕설은 쓰지 않는다. refs에 근거 글 번호를 모두 넣는다. 그런 글이 없으면 text는 빈 문자열, refs는 빈 배열.
+- 인파와 안전은 네가 판정하지 않는다. (posts_now에서 남의 글을 전하는 것만 예외) '한산하다', '붐빈다', '안전하다', '위험하다' 같은 평가를 headline·tips·points 어디에도 쓰지 않고, tips에 '인파'·'안전' 항목을 만들지 않는다. 공식 인파 수치는 화면에 원본 그대로 따로 표시된다. level은 항상 '기본 정보'로 둔다.
 - (참고용 옛 기준, 사용하지 않음) level: 인파·안전 기준이며 '지금'만 본다. 최근 6시간 안의 근거(공식 실시간 인파, 방금 보도된 사건·통제·경보)가 있을 때만 '붐빔'·'주의'·'위험'. 과거 사건 기사, 시점 미상 자료, 예정된 행사만으로는 올리지 않는다. 공식 실시간 인파가 '여유'·'보통'이고 최근 사건이 없으면 '평소'. 날씨 등 확실한 정보로 답할 수 있으면 '평소', 인파·안전에 대해 아무 근거도 없을 때만 '기본 정보'.
 규칙:
 - 자료에 없는 사실은 지어내지 않는다. 영업 중인지, 영업시간이 언제인지는 자료에 명시돼 있을 때만 말한다. 다만 주어진 날씨·대기·인파 수치를 생활 조언으로 해석하는 것은 적극적으로 한다.
@@ -330,9 +332,13 @@ async function srcThreads(env, q) {
   const token = await threadsToken(env);
   if (!token) return [];
   const since = Math.floor(Date.now() / 1000) - 86400;
-  const d = await getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=id,text,permalink,timestamp,username,media_type&access_token=${token}`, {}, 6000);
+  const ask = fields => getJSON(`https://graph.threads.com/v1.0/keyword_search?q=${encodeURIComponent(q)}&search_type=RECENT&since=${since}&limit=25&fields=${fields}&access_token=${token}`, {}, 6000);
+  const base = "id,text,permalink,timestamp,username,media_type";
+  // 미리보기 그림은 스레드가 주는 주소를 그대로 가리키기만 하고 저장하지 않는다. 그 항목을 거절하면 글만 받는다.
+  const d = await ask(base + ",media_url,thumbnail_url").catch(() => ask(base));
+  const pic = x => { const u = x.media_type === "VIDEO" ? x.thumbnail_url : x.thumbnail_url || (/\.mp4(\?|$)/.test(x.media_url || "") ? "" : x.media_url); return /^https:\/\//.test(u || "") ? u : ""; };
   return (d.data || []).filter(x => x.text && !TH_AD.test(x.text)).slice(0, 14).map(x => ({ src: "스레드", text: cut(strip(x.text), 240), url: x.permalink,
-    site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString(), media: /IMAGE|VIDEO|CAROUSEL/.test(x.media_type || "") ? x.media_type : "" }));
+    site: "@" + (x.username || ""), time: new Date(x.timestamp).toISOString(), media: /IMAGE|VIDEO|CAROUSEL/.test(x.media_type || "") ? x.media_type : "", pic: pic(x) }));
 }
 
 async function srcYoutubeLive(env, q) {
@@ -918,7 +924,7 @@ async function build(q, env, quick, who, emit) {
   ].filter(Boolean).join("\n");
 
   const outItems = so => items.map((x, i) => ({ i, rel: so?.relevant ? so.relevant.includes(i) : x.src !== "스레드", src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
-    time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, media: x.media || undefined, rides: x.rides }));
+    time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, media: x.media || undefined, pic: x.pic || undefined, rides: x.rides }));
   // 요약을 기다리지 않고 모은 소식·영상부터 먼저 보낸다(스트림 요청일 때).
   if (emit) await emit({ partial: true, query: q, place, notice, items: outItems(null) });
   let so = null;
@@ -933,6 +939,11 @@ async function build(q, env, quick, who, emit) {
       so.level = "기본 정보";
       so.headline = fixHanja(so.headline);
       for (const x of [...(so.tips || []), ...(so.points || [])]) x.text = fixHanja(x.text);
+      // 현장 글 요약: 근거가 최근 3시간 스레드 글이고, 남의 글을 전하는 말투일 때만 내보낸다.
+      const pn = so.posts_now || {}, pr = [...new Set(pn.refs || [])].filter(i => items[i]?.src === "스레드" && now - new Date(items[i].time) < 3 * 3600e3);
+      const pt = fixHanja(pn.text).trim();
+      so.posts_now = pr.length && /글에 따르면/.test(pt) && !HANJA.test(pt) && !/@\w/.test(pt) ? { text: pt, refs: pr } : null;
+      if (so.posts_now) so.relevant = [...new Set([...(so.relevant || []), ...pr])];
       so.tips = (so.tips || []).filter(t => t.label !== "인파" && t.label !== "안전" && !JUDGE.test(t.text));
       so.points = (so.points || []).filter(x => !JUDGE.test(x.text) && !/([3-9]|\d{2,})일 전|주 전|달 전|개월 전|작년|지난해/.test(x.text));
       // 도로 검색: 머리말은 실제 속도로 만든 문장, 옷차림·우산은 뺀다. 속도 자료가 없으면 없다는 말 대신 소식만 남긴다.
@@ -1063,7 +1074,7 @@ export default {
     if (q.length < 2) return json({ error: "검색어를 2글자 이상 입력하세요" }, 400, cors);
 
     const quick = url.searchParams.get("stage") === "quick";
-    const cacheKey = new Request(`https://now-cache.barotool.kr/v5${quick ? "q" : ""}?q=${encodeURIComponent(q.toLowerCase())}`);
+    const cacheKey = new Request(`https://now-cache.barotool.kr/v6${quick ? "q" : ""}?q=${encodeURIComponent(q.toLowerCase())}`);
     const cache = caches.default;
     const hit = await cache.match(cacheKey);
     if (hit) { const b = await hit.json(); return json({ ...b, cached: true }, 200, cors); }
