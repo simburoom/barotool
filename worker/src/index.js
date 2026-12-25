@@ -630,6 +630,8 @@ async function srcPark(key, rideQuery) {
   const d = await getJSON(`https://queue-times.com/parks/${park.id}/queue_times.json`);
   const rides = [...(d.lands || []).flatMap(l => l.rides), ...(d.rides || [])].filter(r => r.is_open);
   if (!rides.length) return [{ src: "대기시간", title: `${park.name} 지금은 운영 시간이 아님(운영 중인 놀이기구 없음)`, url: "https://queue-times.com/", time: new Date().toISOString(), official: true }];
+  // 원본이 대기시간 없이 전부 0분으로만 오는 공원(12-25 롯데월드, 이틀 내내 0분)은 '줄 없음'으로 잘못 알리지 않게 자료 없음으로 본다.
+  if (rides.length >= 5 && rides.every(r => !r.wait_time)) return [];
   rides.sort((a, b) => b.wait_time - a.wait_time);
   const avg = Math.round(rides.reduce((a, r) => a + r.wait_time, 0) / rides.length);
   const norm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
