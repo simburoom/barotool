@@ -88,6 +88,7 @@ const folder_ = (name, parent) => call_('post', '/files?fields=id', { name, mime
 // 우리만 쓰는 기능: 폴더 번호와 남은 공간 보기, 링크 닫기, 한도 바꾸기, 받은 파일 내려받을 1시간짜리 출입증
 function admin_(b) {
   if (sha(String(b.key || '')) !== ADMIN) return { err: 'link' };
+  if (b.sync) return sync_(b.done || []);
   const i = Number(b.no) - 1, P = PropertiesService.getScriptProperties();
   if (!(i >= 0 && i < LINKS.length)) return { err: 'op' };
   let s = JSON.parse(P.getProperty('L' + i) || 'null');
@@ -99,6 +100,25 @@ function admin_(b) {
   }
   const q = call_('get', '/about?fields=storageQuota').storageQuota;
   return { link: s, freeGB: (Number(q.limit) - Number(q.usage)) / GB, token: b.token ? ScriptApp.getOAuthToken() : undefined };
+}
+
+// 집 PC 프로그램(up-drive/pc)이 5분마다 부른다. 거래가 끝난 번호는 링크를 닫고 드라이브 폴더를 휴지통 없이 지운다
+function sync_(done) {
+  const P = PropertiesService.getScriptProperties(), all = P.getProperties();
+  done.map(n => 'L' + (Number(n) - 1)).filter(k => LINKS[k.slice(1)]).forEach(k => {
+    const s = JSON.parse(all[k] || 'null') || { t: Date.now(), used: 0, n: 0 };
+    if (s.dir) {
+      const r = UrlFetchApp.fetch(API + '/files/' + s.dir, { method: 'delete', headers: auth(), muteHttpExceptions: true }).getResponseCode();
+      if (r !== 204 && r !== 404) throw new Error('delete ' + r);
+      delete s.dir;
+    }
+    s.off = true;
+    all[k] = JSON.stringify(s);
+    P.setProperty(k, all[k]);
+  });
+  const dirs = Object.keys(all).filter(k => /^L\d+$/.test(k)).map(k => ({ no: Number(k.slice(1)) + 1, dir: JSON.parse(all[k]).dir })).filter(x => x.dir);
+  const q = call_('get', '/about?fields=storageQuota').storageQuota;
+  return { token: ScriptApp.getOAuthToken(), dirs, freeGB: (Number(q.limit) - Number(q.usage)) / GB };
 }
 
 // 편집기에서 한 번 실행해 권한을 허용하고 연결을 확인한다
