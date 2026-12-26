@@ -2,7 +2,7 @@
 <meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
 <title>2027 연봉 실수령액표 - 2,700만 원부터 1억 5천까지 월급 | 바로툴</title><meta name="description" content="2027년 4대보험 요율로 계산한 연봉별 월 실수령액표. 연봉 4,000만 원은 월 2,927,103원. 부양가족·비과세를 바꿔 보고 2026년과 비교하세요."><link rel="canonical" href="https://barotool.kr/salary-table/">
 <meta property="og:title" content="2027 연봉 실수령액표 - 2,700만 원부터 1억 5천까지 월급 | 바로툴"><meta property="og:description" content="2027년 4대보험 요율로 계산한 연봉별 월 실수령액표. 연봉 4,000만 원은 월 2,927,103원. 부양가족·비과세를 바꿔 보고 2026년과 비교하세요."><meta property="og:url" content="https://barotool.kr/salary-table/"><meta property="og:type" content="website">
-<link rel="stylesheet" href="/assets/style.css?v=2027a">
+<link rel="stylesheet" href="/assets/style.css?v=2027b">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5831081788127310" crossorigin="anonymous"></script></head><body>
 <header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
 <main><h1>2027 연봉 실수령액표</h1><p class="sub">2027년 요율로 계산한 연봉별 월 실수령액이에요. 처음 표는 부양가족 본인 1명, 식대 월 20만 원 비과세 기준이에요.</p>
@@ -18,7 +18,7 @@
 <p>함께 쓰면 좋은 계산기: <a href="/salary/">월급 실수령액</a> · <a href="/hourly/">시급·월급 변환</a> · <a href="/severance/">퇴직금</a></p>
 <p class="note">출처: <a href="https://www.mohw.go.kr/menu.es?mid=a10714060000" rel="noopener">보건복지부 연금개혁 안내</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=156780681" rel="noopener">2027년 건강보험료율</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=148974757" rel="noopener">2027년 장기요양보험료율</a>, 소득세법 시행령 별표 2</p></main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026·2027년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
-<script src="/assets/calc.js?v=2027a"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');const YS=[];for(let y=2700;y<=6000;y+=100)YS.push(y);for(let y=6500;y<=10000;y+=500)YS.push(y);for(let y=11000;y<=15000;y+=1000)YS.push(y);
+<script src="/assets/calc.js?v=2027a"></script><script src="/assets/motion.js?v=1"></script><script>const W=n=>(Math.round(n)||0).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');const YS=[];for(let y=2700;y<=6000;y+=100)YS.push(y);for(let y=6500;y<=10000;y+=500)YS.push(y);for(let y=11000;y<=15000;y+=1000)YS.push(y);
 const rowsOf=(B,nt,fam)=>YS.map(y=>{const m=y*1e4/12,a=B.netPay({monthly:m,nonTaxable:nt,family:fam,year:2027}),b=B.netPay({monthly:m,nonTaxable:nt,family:fam,year:2026});return{y,m,total:a.total,net:a.net,diff:Math.round(a.net)-Math.round(b.net),a}});
 const N=n=>Math.round(n).toLocaleString('ko-KR');const rowHtml=r=>`<tr><td>${r.y>=10000?(r.y/10000+'').replace(/\.(\d)$/,'억 $1천').replace(/^(\d+)$/,'$1억'):N(r.y)+'만'}</td><td>${N(r.total)}</td><td><b>${N(r.net)}</b></td><td>${N(r.diff)}</td></tr>`;const go=()=>{document.getElementById('tb').innerHTML=rowsOf(BT,+document.getElementById('nt').value,+document.getElementById('fam').value).map(rowHtml).join('')};document.getElementById('fam').onchange=go;document.getElementById('nt').onchange=go;</script>
 </body></html>

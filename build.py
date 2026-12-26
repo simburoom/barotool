@@ -128,12 +128,12 @@ def page(path,title,desc,body,script=""):
 <meta name="naver-site-verification" content="cc3195177d9e8e3849e6598fbd73c68293322747" />
 <title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{canon}"><meta property="og:type" content="website">
-<link rel="stylesheet" href="/assets/style.css?v=2027a">
+<link rel="stylesheet" href="/assets/style.css?v=2027b">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5831081788127310" crossorigin="anonymous"></script></head><body>
 <header><a href="/">바로툴</a><span>바로 쓰는 무료 계산기</span></header>
 <main>{body}</main>
 <footer>계산 결과는 참고용 추정치이며 법적 효력이 없습니다. 정확한 금액은 회사 급여 담당자, 국세청·고용노동부 안내를 확인하세요. 2026·2027년 기준.<br><a href="/about/">소개</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/contact/">문의</a> · © 바로툴</footer>
-<script src="/assets/calc.js?v=2027a"></script><script>const W=n=>Math.round(n).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');{script}</script>
+<script src="/assets/calc.js?v=2027a"></script><script src="/assets/motion.js?v=1"></script><script>const W=n=>(Math.round(n)||0).toLocaleString('ko-KR')+'원';const V=id=>+document.getElementById(id).value.replace(/[^0-9.]/g,'');{script}</script>
 </body></html>'''
     p=pathlib.Path(path or ".")/"index.html"; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(html,encoding="utf-8")
 
@@ -161,7 +161,7 @@ page("salary/", "월급 실수령액 계산기 2027·2026 - 4대보험·소득�
 <div class="row"><div><label>비과세액 (월, 식대 등)</label><input id="nt" inputmode="numeric" value="200,000"></div>
 <div><label>부양가족 수 (본인 포함)</label><select id="fam"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
 <button onclick="go()">계산하기</button></div>
-<div class="card" id="out" hidden><div>예상 월 실수령액</div><div class="big" id="net"></div><table id="tb"></table>
+<div class="card" id="out" hidden><div>예상 월 실수령액</div><div class="big" id="net"></div><div id="mv"></div><table id="tb"></table>
 <p class="note">소득세는 2026년 2월 27일 개정된 간이세액표(원천징수 100%) 기준이에요. 2027년에 표가 바뀌면 다시 맞춰요. 자녀 세액공제는 반영하지 않았어요.</p></div>
 <h2>2027년 근로자 부담 요율</h2><table><tr><td></td><td>2027년</td><td>2026년</td></tr><tr><td>국민연금</td><td>5%</td><td>4.75%</td></tr><tr><td>건강보험</td><td>3.595%</td><td>3.595%</td></tr><tr><td>장기요양보험</td><td>건강보험료의 13.90%</td><td>건강보험료의 13.14%</td></tr><tr><td>고용보험</td><td>0.9% (인상안 미확정)</td><td>0.9%</td></tr></table>
 <p class="note">국민연금 기준소득월액은 41만~659만 원(2027년 6월까지). 출처: <a href="https://www.mohw.go.kr/menu.es?mid=a10714060000" rel="noopener">보건복지부 연금개혁 안내</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=156780681" rel="noopener">2027년 건강보험료율</a>, <a href="https://www.korea.kr/news/policyNewsView.do?newsId=148974757" rel="noopener">2027년 장기요양보험료율</a></p>
@@ -170,7 +170,8 @@ page("salary/", "월급 실수령액 계산기 2027·2026 - 4대보험·소득�
  '''document.getElementById('yr').value=BT.currentYear();document.getElementById('amt').addEventListener('input',e=>{const v=e.target.value.replace(/[^0-9]/g,'');e.target.value=v?(+v).toLocaleString('ko-KR'):''});
 function go(){let a=V('amt');if(document.getElementById('mode').value==='y')a=a/12;const r=BT.netPay({monthly:a,nonTaxable:V('nt'),family:+document.getElementById('fam').value,year:+document.getElementById('yr').value});
 document.getElementById('net').textContent=W(r.net);const rows=[['국민연금',r.pension],['건강보험',r.health],['장기요양',r.ltc],['고용보험',r.employ],['소득세',r.tax],['지방소득세',r.local],['공제 합계',r.total]];
-document.getElementById('tb').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${W(v)}</td></tr>`).join('');document.getElementById('out').hidden=false;}''')
+document.getElementById('tb').innerHTML=rows.map(([k,v])=>`<tr><td>${k}</td><td>${W(v)}</td></tr>`).join('');document.getElementById('out').hidden=false;
+BM.takeAway(document.getElementById('mv'),document.getElementById('net'),[{label:'내 통장',value:r.net,color:'#0f5132'},{label:'국민연금',value:r.pension,color:'#e09f3e'},{label:'건강·장기요양',value:r.health+r.ltc,color:'#c8553d'},{label:'고용보험',value:r.employ,color:'#8a6fa8'},{label:'소득세·지방세',value:r.tax+r.local,color:'#4a7fa5'}],`한 달 209시간 일한다고 보면, 그중 약 ${Math.round(r.total/(r.net+r.total)*209)}시간 일한 값이 보험료와 세금으로 나가요.`);}''')
 
 # 2027 연봉 실수령액표: 숫자는 assets/calc.js 로 계산(node 필요)해 정적 표로 넣고, 조건을 바꾸면 같은 함수로 다시 그린다
 TABLE_JS='''const YS=[];for(let y=2700;y<=6000;y+=100)YS.push(y);for(let y=6500;y<=10000;y+=500)YS.push(y);for(let y=11000;y<=15000;y+=1000)YS.push(y);
@@ -202,11 +203,12 @@ page("juhyu/", "주휴수당 계산기 2026·2027 - 2027 최저시급 10,700원 
  "주 15시간 이상 일하면 받는 주휴수당을 계산합니다. 2027년 최저시급 10,700원, 2026년 10,320원 기준 월 환산액까지.",
  '''<h1>주휴수당 계산기</h1><p class="sub">1주 소정근로시간이 15시간 이상이면 주휴수당을 받아요.</p>
 <div class="card"><div class="row"><div><label>시급 (원)</label><input id="hw" inputmode="numeric" value="10320"></div><div><label>1주 근무시간</label><input id="wh" inputmode="decimal" value="20"></div></div>
-<button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>1주 주휴수당</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<button onclick="go()">계산하기</button></div><div class="card" id="out" hidden><div>1주 주휴수당</div><div class="big" id="r1"></div><div id="mv"></div><table id="tb"></table></div>
 <h2>계산 방법</h2><p>주휴수당 = (1주 근무시간 ÷ 40) × 8 × 시급. 주 40시간 이상이면 8시간분으로 고정돼요. 최저시급은 2027년 10,700원, 2026년 10,320원이에요. 출처: <a href="https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=19744" rel="noopener">고용노동부 2027년 최저임금 고시</a></p>''',
  '''document.getElementById('hw').value=BT.RATES[BT.currentYear()].minWage;function go(){const r=BT.juhyu({hourly:V('hw'),weeklyHours:V('wh')});const o=document.getElementById('out');o.hidden=false;
-if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>주 15시간 미만은 주휴수당이 없어요.</td><td></td></tr>';return}
-document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>주휴 인정 시간</td><td>${r.hours.toFixed(1)}시간</td></tr><tr><td>월 환산 주휴수당</td><td>${W(r.monthly)}</td></tr><tr><td>주휴 포함 월 예상 급여</td><td>${W(V('hw')*V('wh')*365/7/12+r.monthly)}</td></tr>`}''')
+if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>주 15시간 미만은 주휴수당이 없어요.</td><td></td></tr>';document.getElementById('mv').innerHTML='';return}
+document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>주휴 인정 시간</td><td>${r.hours.toFixed(1)}시간</td></tr><tr><td>월 환산 주휴수당</td><td>${W(r.monthly)}</td></tr><tr><td>주휴 포함 월 예상 급여</td><td>${W(V('hw')*V('wh')*365/7/12+r.monthly)}</td></tr>`;
+BM.count(document.getElementById('r1'));BM.stack(document.getElementById('mv'),[{label:'일한 시간',value:V('wh'),color:'#0f5132'},{label:'쉬어도 받는 시간',value:r.hours,color:'#e09f3e'}],h=>(+h.toFixed(1))+'시간',`${V('wh')}시간 일하고 ${+(V('wh')+r.hours).toFixed(1)}시간분을 받는 셈이에요.`)}''')
 
 page("severance/", "퇴직금 계산기 2027 - 평균임금으로 바로 계산 | 바로툴",
  "입사일, 퇴사일, 최근 3개월 급여로 퇴직금을 계산합니다. 상여금·연차수당 반영, 무료.",
@@ -219,7 +221,7 @@ page("severance/", "퇴직금 계산기 2027 - 평균임금으로 바로 계산 
 <h2>계산 방법</h2><p>1일 평균임금 = (최근 3개월 급여 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 최근 3개월 일수. 퇴직금 = 1일 평균임금 × 30 × (재직일수 ÷ 365).</p>''',
  '''function go(){const r=BT.severance({start:document.getElementById('s').value,end:document.getElementById('e').value,last3Pay:V('p3'),annualBonus:V('bo'),annualLeavePay:V('lv')});
 document.getElementById('out').hidden=false;if(!r.eligible){document.getElementById('r1').textContent='대상 아님';document.getElementById('tb').innerHTML='<tr><td>재직기간이 1년 미만이에요.</td><td></td></tr>';return}
-document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>재직일수</td><td>${r.days.toLocaleString()}일</td></tr><tr><td>1일 평균임금</td><td>${W(r.avgDaily)}</td></tr>`}''')
+document.getElementById('r1').textContent=W(r.pay);document.getElementById('tb').innerHTML=`<tr><td>재직일수</td><td>${r.days.toLocaleString()}일</td></tr><tr><td>1일 평균임금</td><td>${W(r.avgDaily)}</td></tr>`;BM.count(document.getElementById('r1'))}''')
 
 
 page("vat/", "부가세 계산기 - 공급가액·부가세 10% 바로 계산 | 바로툴",
@@ -229,7 +231,7 @@ page("vat/", "부가세 계산기 - 공급가액·부가세 10% 바로 계산 | 
 <label>금액 (원)</label><input id="a" inputmode="numeric" value="110000"><button onclick="go()">계산하기</button></div>
 <div class="card" id="out" hidden><table id="tb"></table></div>
 <h2>계산 방법</h2><p>공급가액 = 합계금액 ÷ 1.1 (원 단위 내림 후 나머지를 부가세로), 부가세 = 공급가액 × 10%.</p>''',
- '''function go(){const a=V('a');let s,v;if(document.getElementById('md').value==='t'){s=Math.floor(a/1.1);v=a-s}else{s=a;v=Math.floor(a*0.1)}
+ '''function go(){const a=V('a');let s,v;if(document.getElementById('md').value==='t'){s=Math.floor(a*10/11);v=a-s}else{s=a;v=Math.floor(a/10)}
 document.getElementById('tb').innerHTML=`<tr><td>공급가액</td><td>${W(s)}</td></tr><tr><td>부가세</td><td>${W(v)}</td></tr><tr><td>합계</td><td>${W(s+v)}</td></tr>`;document.getElementById('out').hidden=false}''')
 
 page("annual-leave/", "연차 계산기 2027 - 입사일로 연차휴가 일수 계산 | 바로툴",
@@ -241,7 +243,7 @@ page("annual-leave/", "연차 계산기 2027 - 입사일로 연차휴가 일수 
  '''document.getElementById('e').valueAsDate=new Date();
 function go(){const s=new Date(document.getElementById('s').value),e=new Date(document.getElementById('e').value);let m=(e.getFullYear()-s.getFullYear())*12+e.getMonth()-s.getMonth();if(e.getDate()<s.getDate())m--;const y=Math.floor(m/12);let d,info;
 if(y<1){d=Math.min(Math.max(m,0),11);info='1년 미만 월 단위 연차'}else{d=Math.min(15+Math.floor((y-1)/2),25);info='근속 '+y+'년차 이상 연차'}
-document.getElementById('r1').textContent=d+'일';document.getElementById('tb').innerHTML=`<tr><td>근속 개월</td><td>${m}개월</td></tr><tr><td>구분</td><td>${info}</td></tr>`;document.getElementById('out').hidden=false}''')
+document.getElementById('r1').textContent=d+'일';document.getElementById('tb').innerHTML=`<tr><td>근속 개월</td><td>${m}개월</td></tr><tr><td>구분</td><td>${info}</td></tr>`;document.getElementById('out').hidden=false;BM.count(document.getElementById('r1'))}''')
 
 page("hourly/", "시급 월급 변환 계산기 2026·2027 - 2027 최저월급 2,236,300원 | 바로툴",
  "시급을 주휴수당 포함 월급으로, 월급을 시급으로 바꿔 계산합니다. 2027년 최저시급 10,700원, 주 40시간이면 월 209시간 기준.",
@@ -252,26 +254,28 @@ page("hourly/", "시급 월급 변환 계산기 2026·2027 - 2027 최저월급 2
 <h2>계산 방법</h2><p>월 소정근로시간 = (1주 근무시간 + 주휴시간) × 365 ÷ 7 ÷ 12. 주 40시간이면 (40+8)×4.345 ≒ 209시간이에요.</p>''',
  '''document.getElementById('a').value=BT.RATES[BT.currentYear()].minWage;function go(){const w=V('wh');const jh=w>=15?Math.min(w,40)/40*8:0;const mh=Math.round((w+jh)*365/7/12*10)/10;const mhr=w>=40?209:mh;const a=V('a');const isH=document.getElementById('md').value==='h';
 const r=isH?a*mhr:a/mhr;document.getElementById('lb').textContent=isH?'월 환산 급여':'환산 시급';document.getElementById('r1').textContent=W(r);
-document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(isH?'':[2026,2027].filter(y=>y>=BT.currentYear()&&Math.round(r)<BT.RATES[y].minWage).map(y=>`<tr><td>⚠️ ${y}년 최저시급(${W(BT.RATES[y].minWage)}) 미달</td><td></td></tr>`).join(''));document.getElementById('out').hidden=false}''')
+document.getElementById('tb').innerHTML=`<tr><td>월 소정근로시간</td><td>${mhr}시간</td></tr><tr><td>주휴시간(주)</td><td>${jh.toFixed(1)}시간</td></tr>`+(isH?'':[2026,2027].filter(y=>y>=BT.currentYear()&&Math.round(r)<BT.RATES[y].minWage).map(y=>`<tr><td>⚠️ ${y}년 최저시급(${W(BT.RATES[y].minWage)}) 미달</td><td></td></tr>`).join(''));document.getElementById('out').hidden=false;BM.count(document.getElementById('r1'))}''')
 
 page("loan/", "대출 이자 계산기 - 원리금균등·원금균등·만기일시 비교 | 바로툴",
  "대출금, 금리, 기간을 넣으면 상환 방식별 월 상환액과 총이자를 비교해 줍니다.",
  '''<h1>대출 이자 계산기</h1><p class="sub">상환 방식 3가지의 월 상환액과 총이자를 한 번에 비교해요.</p>
 <div class="card"><label>대출금 (원)</label><input id="p" inputmode="numeric" value="100000000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="4.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="360"></div></div><button onclick="go()">계산하기</button></div>
-<div class="card" id="out" hidden><table id="tb"></table></div>
+<div class="card" id="out" hidden><div id="mv"></div><table id="tb"></table></div>
 <h2>상환 방식 차이</h2><p><b>원리금균등</b>은 매달 같은 금액을 내고, <b>원금균등</b>은 원금을 똑같이 나눠 갚아 처음엔 많이 내고 점점 줄어요. <b>만기일시</b>는 이자만 내다가 마지막에 원금을 한 번에 갚아요. 총이자는 원금균등이 가장 적고 만기일시가 가장 많아요.</p>''',
  '''function go(){const P=V('p'),i=V('r')/100/12,n=V('n');const a=i?P*i/(1-Math.pow(1+i,-n)):P/n;const t1=a*n-P;const first2=P/n+P*i,t2=P*i*(n+1)/2;const t3=P*i*n;
-document.getElementById('tb').innerHTML=`<tr><td><b>원리금균등</b> 월 상환액</td><td>${W(a)}</td></tr><tr><td>총이자</td><td>${W(t1)}</td></tr><tr><td><b>원금균등</b> 첫 달 상환액</td><td>${W(first2)}</td></tr><tr><td>총이자</td><td>${W(t2)}</td></tr><tr><td><b>만기일시</b> 월 이자</td><td>${W(P*i)}</td></tr><tr><td>총이자</td><td>${W(t3)}</td></tr>`;document.getElementById('out').hidden=false}''')
+document.getElementById('tb').innerHTML=`<tr><td><b>원리금균등</b> 월 상환액</td><td>${W(a)}</td></tr><tr><td>총이자</td><td>${W(t1)}</td></tr><tr><td><b>원금균등</b> 첫 달 상환액</td><td>${W(first2)}</td></tr><tr><td>총이자</td><td>${W(t2)}</td></tr><tr><td><b>만기일시</b> 월 이자</td><td>${W(P*i)}</td></tr><tr><td>총이자</td><td>${W(t3)}</td></tr>`;document.getElementById('out').hidden=false;
+BM.race(document.getElementById('mv'),'갚는 동안 내는 총이자',[{label:'원금균등',value:t2,color:'#0f5132'},{label:'원리금균등',value:t1,color:'#e09f3e'},{label:'만기일시',value:t3,color:'#c8553d'}],`같은 돈을 빌려도 갚는 방식에 따라 이자가 최대 ${W(t3-t2)} 차이 나요.`)}''')
 
 page("savings/", "적금 이자 계산기 - 세후 수령액(15.4% 과세) | 바로툴",
  "월 납입액, 금리, 기간으로 적금 만기 세후 수령액을 계산합니다. 단리·월복리, 일반과세 15.4%와 비과세 비교.",
  '''<h1>적금 이자 계산기</h1><p class="sub">매달 같은 금액을 넣는 정기적금 기준이에요.</p>
 <div class="card"><label>월 납입액 (원)</label><input id="m" inputmode="numeric" value="500000"><div class="row"><div><label>연 금리 (%)</label><input id="r" inputmode="decimal" value="3.5"></div><div><label>기간 (개월)</label><input id="n" inputmode="numeric" value="12"></div></div>
 <div class="row"><div><label>이자 방식</label><select id="k"><option value="s">단리</option><option value="c">월복리</option></select></div><div><label>과세</label><select id="t"><option value="0.154">일반과세 15.4%</option><option value="0.014">세금우대 1.4%</option><option value="0">비과세</option></select></div></div><button onclick="go()">계산하기</button></div>
-<div class="card" id="out" hidden><div>만기 세후 수령액</div><div class="big" id="r1"></div><table id="tb"></table></div>
+<div class="card" id="out" hidden><div>만기 세후 수령액</div><div class="big" id="r1"></div><div id="mv"></div><table id="tb"></table></div>
 <h2>계산 방법</h2><p>단리 적금 이자 = 월 납입액 × 연 금리 × n(n+1)/2 ÷ 12. 월복리는 매달 이자가 원금에 붙어요. 이자소득세는 일반과세 기준 15.4%(소득세 14% + 지방소득세 1.4%)예요.</p>''',
  '''function go(){const m=V('m'),r=V('r')/100,n=V('n'),tx=+document.getElementById('t').value;let it;if(document.getElementById('k').value==='s'){it=m*r*n*(n+1)/2/12}else{const i=r/12;let b=0;for(let k=0;k<n;k++)b=(b+m)*(1+i);it=b-m*n}
-const tax=Math.floor(it*tx/10)*10;document.getElementById('r1').textContent=W(m*n+it-tax);document.getElementById('tb').innerHTML=`<tr><td>원금</td><td>${W(m*n)}</td></tr><tr><td>세전 이자</td><td>${W(it)}</td></tr><tr><td>이자 세금</td><td>${W(tax)}</td></tr>`;document.getElementById('out').hidden=false}''')
+const tax=Math.floor(it*tx/10)*10;document.getElementById('r1').textContent=W(m*n+it-tax);document.getElementById('tb').innerHTML=`<tr><td>원금</td><td>${W(m*n)}</td></tr><tr><td>세전 이자</td><td>${W(it)}</td></tr><tr><td>이자 세금</td><td>${W(tax)}</td></tr>`;document.getElementById('out').hidden=false;
+BM.count(document.getElementById('r1'));BM.stack(document.getElementById('mv'),[{label:'내가 넣은 돈',value:m*n,color:'#0f5132'},{label:'세금 뗀 이자',value:it-tax,color:'#e09f3e'}],W,`이자는 한 달 납입액의 약 ${((it-tax)/m).toFixed(1)}배예요.`)}''')
 
 page("rent-convert/", "전월세 전환 계산기 - 보증금↔월세 환산 | 바로툴",
  "전세 보증금을 월세로, 월세를 보증금으로 바꿔 계산합니다. 전환율을 직접 넣어 비교하세요.",
@@ -281,7 +285,7 @@ page("rent-convert/", "전월세 전환 계산기 - 보증금↔월세 환산 | 
 <div class="card" id="out" hidden><div id="lb"></div><div class="big" id="r1"></div></div>
 <h2>계산 방법</h2><p>월세 = 전환할 보증금 × 전환율 ÷ 12. 보증금 = 월세 × 12 ÷ 전환율.</p>''',
  '''document.getElementById('md').onchange=e=>{document.getElementById('la').textContent=e.target.value==='a'?'월세로 돌릴 보증금 (원)':'보증금으로 바꿀 월세 (원)'};
-function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false}''')
+function go(){const a=V('a'),r=V('r')/100;const isA=document.getElementById('md').value==='a';document.getElementById('lb').textContent=isA?'늘어나는 월세':'늘어나는 보증금';document.getElementById('r1').textContent=W(isA?a*r/12:a*12/r);document.getElementById('out').hidden=false;BM.count(document.getElementById('r1'))}''')
 
 page("about/", "바로툴 소개 | 바로툴", "바로툴은 회원가입 없이 바로 쓰는 무료 생활·업무 계산기 사이트입니다.",
  '''<h1>바로툴 소개</h1><div class="card"><p>바로툴은 월급, 알바비, 퇴직금, 연차, 세금처럼 자주 헷갈리는 숫자를 회원가입 없이 바로 계산할 수 있게 만든 무료 계산기 사이트예요.</p>
