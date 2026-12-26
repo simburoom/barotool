@@ -343,19 +343,23 @@ async function srcThreads(env, q) {
 
 async function srcYoutubeLive(env, q) {
   if (!env.YOUTUBE_KEY) return [];
-  // 유튜브 검색은 하루 100회 한도인데 한 번 찾을 때 2회를 쓴다. 같은 장소는 1시간 동안 다시 부르지 않는다.
-  const ck = "yt:" + encodeURIComponent(q), hit = await ccGet(ck);
-  if (hit) return hit;
+  // 유튜브 검색은 하루 100회 한도인데 한 번 찾을 때 2회를 쓴다. 같은 장소는 2시간 동안 다시 부르지 않고,
+  // 한도가 끝났으면 12시간 안에 받아 둔 최신 영상을 쓴다(라이브는 끝났을 수 있어 뺀다). 모든 지역 서버가 같이 쓰도록 KV에 둔다.
+  const ck = "yt:" + encodeURIComponent(q).slice(0, 400), old = JSON.parse((await env.KV.get(ck).catch(() => null)) || "null");
+  if (old && Date.now() - old.t < 2 * 3600e3) return old.v;
   const base = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=${encodeURIComponent(q)}&key=${env.YOUTUBE_KEY}`;
   const after = new Date(Date.now() - 86400e3).toISOString();
   const [live, recent] = await Promise.allSettled([getJSON(base + "&eventType=live", {}, 4500), getJSON(base + `&order=date&publishedAfter=${after}`, {}, 4500)]);
-  if (live.status !== "fulfilled" && recent.status !== "fulfilled") throw live.reason;
+  if (live.status !== "fulfilled" && recent.status !== "fulfilled") {
+    if (old) return old.v.filter(x => !x.live);
+    throw live.reason;
+  }
   const map = (v, isLive) => ({ src: isLive ? "유튜브 라이브" : "유튜브 최신 영상", title: strip(v.snippet.title), url: `https://www.youtube.com/watch?v=${v.id.videoId}`,
     site: v.snippet.channelTitle, time: isLive ? new Date().toISOString() : v.snippet.publishedAt, live: isLive, thumb: `https://i.ytimg.com/vi/${v.id.videoId}/mqdefault.jpg` });
   const L = live.status === "fulfilled" ? (live.value.items || []).map(v => map(v, true)) : [];
   const ids = new Set(L.map(x => x.url));
   const R = recent.status === "fulfilled" ? (recent.value.items || []).filter(v => v.snippet.liveBroadcastContent !== "live").map(v => map(v, false)).filter(x => !ids.has(x.url)) : [];
-  if (live.status === "fulfilled" && recent.status === "fulfilled") await ccPut(ck, [...L, ...R], 3600);
+  if (live.status === "fulfilled" && recent.status === "fulfilled") await env.KV.put(ck, JSON.stringify({ t: Date.now(), v: [...L, ...R] }), { expirationTtl: 12 * 3600 }).catch(() => {});
   return [...L, ...R];
 }
 
