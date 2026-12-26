@@ -67,12 +67,12 @@ li.no b{color:var(--bad);font-weight:700}
     <button class="pick again" id="again" type="button" hidden>다시 보내기</button>
     <ul id="list"></ul>
   </section>
-  <p class="safe" id="safe">보내주신 파일은 저희만 볼 수 있고 의뢰하신 작업에만 씁니다.</p>
+  <p class="safe" id="safe">보내주신 파일은 저희만 볼 수 있고 작업이 끝나면 지웁니다.</p>
 </main>
 <input id="media" type="file" accept="image/*,video/*" multiple hidden>
 <input id="any" type="file" multiple hidden>
 <script>
-const API='__API__';
+const API='https://script.google.com/macros/s/AKfycbx3qHykSx07CbSc_ukltwvxDCvYmBHvqX-srATz2jbFgjwkxNdYGD1smsrt59K6WI5cGw/exec';
 const CHUNK=16*1024*1024,PAR=3,$=id=>document.getElementById(id);
 const code=location.hash.slice(1).toLowerCase().replace(/[^0-9a-z]/g,'');
 const touch=!matchMedia('(hover:hover) and (pointer:fine)').matches;
