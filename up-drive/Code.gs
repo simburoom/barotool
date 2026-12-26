@@ -5,8 +5,8 @@ const ADMIN = 'f1f38aab504ef0b7222677156f9ef6b189d88c9fad4c0d56a8ae1e08f4ce313e'
 const ORIGIN = 'https://barotool.kr';
 const ROOT = '바로작업실_고객자료';
 const GB = 1024 * 1024 * 1024;
-const LINK_MAX = 10 * GB;      // 링크 하나로 받을 수 있는 양
-const KEEP_FREE = 0.5 * GB;    // 드라이브에 늘 남겨 둘 공간
+const LINK_MAX = 3 * GB;       // 링크 하나로 받을 수 있는 양. 한 분이 다 채워 다른 분이 못 올리는 일을 막는다
+const KEEP_FREE = 1 * GB;      // 드라이브에 늘 남겨 둘 공간
 const DAYS = 30;               // 처음 연 날부터
 const MAX_FILES = 1000;
 const API = 'https://www.googleapis.com/drive/v3';
@@ -32,7 +32,7 @@ function doPost(e) {
   }
 }
 
-// 링크 기록: {t: 처음 연 시각, used: 받기로 한 양, n: 파일 수, dir: 폴더, off: 닫음}
+// 링크 기록: {t: 처음 연 시각, used: 받기로 한 양, n: 파일 수, dir: 폴더, off: 닫음, max: 이 링크만 따로 정한 한도}
 function withLink_(i, f) {
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
@@ -52,7 +52,7 @@ function start_(i, files) {
   if (list.some(f => !(f.s > 0))) return { err: 'op' };
   const sum = list.reduce((a, f) => a + f.s, 0);
   const ready = withLink_(i, (s, P) => {
-    if (s.used + sum > LINK_MAX || s.n + list.length > MAX_FILES) return { err: 'full' };
+    if (s.used + sum > (s.max || LINK_MAX) || s.n + list.length > MAX_FILES) return { err: 'full' };
     const q = call_('get', '/about?fields=storageQuota').storageQuota;
     if (q.limit && Number(q.limit) - Number(q.usage) - sum < KEEP_FREE) return { err: 'full' };
     if (!s.dir) {
@@ -85,14 +85,20 @@ function call_(method, path, body) {
 }
 const folder_ = (name, parent) => call_('post', '/files?fields=id', { name, mimeType: 'application/vnd.google-apps.folder', parents: parent ? [parent] : undefined }).id;
 
-// 우리만 쓰는 기능: 폴더 번호 보기, 링크 닫기, 받은 파일 내려받을 1시간짜리 출입증
+// 우리만 쓰는 기능: 폴더 번호와 남은 공간 보기, 링크 닫기, 한도 바꾸기, 받은 파일 내려받을 1시간짜리 출입증
 function admin_(b) {
   if (sha(String(b.key || '')) !== ADMIN) return { err: 'link' };
   const i = Number(b.no) - 1, P = PropertiesService.getScriptProperties();
   if (!(i >= 0 && i < LINKS.length)) return { err: 'op' };
-  const s = JSON.parse(P.getProperty('L' + i) || 'null');
-  if (b.off && s) { s.off = true; P.setProperty('L' + i, JSON.stringify(s)); }
-  return { link: s, token: b.token ? ScriptApp.getOAuthToken() : undefined };
+  let s = JSON.parse(P.getProperty('L' + i) || 'null');
+  if (b.off || b.maxGB) {
+    s = s || { t: Date.now(), used: 0, n: 0 };
+    if (b.off) s.off = true;
+    if (b.maxGB) s.max = Number(b.maxGB) * GB;
+    P.setProperty('L' + i, JSON.stringify(s));
+  }
+  const q = call_('get', '/about?fields=storageQuota').storageQuota;
+  return { link: s, freeGB: (Number(q.limit) - Number(q.usage)) / GB, token: b.token ? ScriptApp.getOAuthToken() : undefined };
 }
 
 // 편집기에서 한 번 실행해 권한을 허용하고 연결을 확인한다
