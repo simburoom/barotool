@@ -1,0 +1,76 @@
+{
+ "real": [],
+ "samples": [
+  {
+   "id": "dol",
+   "title": "돌잔치",
+   "sec": 40
+  },
+  {
+   "id": "chilsun",
+   "title": "칠순 · 팔순",
+   "sec": 58
+  },
+  {
+   "id": "wedding",
+   "title": "결혼 식전",
+   "sec": 40
+  },
+  {
+   "id": "retire",
+   "title": "퇴직",
+   "sec": 38
+  },
+  {
+   "id": "trip",
+   "title": "여행 · 일상",
+   "sec": 22
+  },
+  {
+   "id": "company",
+   "title": "가게 · 회사 소개",
+   "sec": 28
+  },
+  {
+   "id": "school",
+   "title": "초등 · 중학교 졸업",
+   "sec": 39
+  },
+  {
+   "id": "group",
+   "title": "교회 · 모임 1년",
+   "sec": 38
+  },
+  {
+   "id": "recital",
+   "title": "아이 발표회",
+   "sec": 25
+  },
+  {
+   "id": "poem",
+   "title": "시 · 글",
+   "sec": 36
+  },
+  {
+   "id": "live",
+   "title": "연주",
+   "sec": 36
+  },
+  {
+   "id": "lecture",
+   "title": "강의 자막",
+   "sec": 39
+  },
+  {
+   "id": "beauty",
+   "title": "뷰티 쇼츠",
+   "sec": 28,
+   "tall": true
+  },
+  {
+   "id": "game",
+   "title": "게임 방송",
+   "sec": 29
+  }
+ ]
+}

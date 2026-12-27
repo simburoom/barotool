@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --no-audit --no-fund
+      - run: python3 render.py && git diff --exit-code public/index.html
       - name: Deploy
         run: npx wrangler deploy
       - name: Smoke test
