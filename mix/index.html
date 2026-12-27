@@ -107,8 +107,8 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
       <p style="margin-bottom:12px"><b>다 됐습니다!</b> 소리까지 들어간 영상입니다. 한번 재생해 보시고 저장해 주세요.</p>
       <video id="r" playsinline controls preload="auto" style="margin:0 0 12px"></video>
       <p class="note mute" style="margin:0 0 12px" hidden>소리가 안 나면 진동(무음) 모드를 풀고 음량을 올려주세요.</p>
+      <button class="pick" id="share" type="button" hidden>사진첩에 저장하거나 보내기</button>
       <a class="pick" id="save">저장하기</a>
-      <button class="pick line" id="share" type="button" hidden>사진첩에 저장하거나 보내기</button>
       <button class="link" id="open" type="button" style="margin-top:10px" hidden>노래가 안 맞으면 직접 맞추기</button>
     </div>
     <p class="note bad" id="eg" role="alert" hidden></p>
@@ -454,14 +454,15 @@ $('go').onclick=async()=>{
     out={url:URL.createObjectURL(b),file:new File([b],name,{type:'video/mp4'})};
     $('save').href=out.url;$('save').download=name;
     $('r').src=out.url;
-    let can=false;try{can=matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[out.file]})}catch{}
-    $('share').hidden=!can;$('done').hidden=false;
+    let can=false;try{can=matchMedia('(pointer:coarse)').matches&&!!navigator.canShare?.({files:[out.file]})}catch{}
+    $('share').hidden=!can;$('save').hidden=can; // 저장 버튼은 하나만. 공유가 안 되는 기기에서만 내려받기
+    $('done').hidden=false;
   }catch(e){console.error(e);show('eg','합치는 중에 문제가 생겼습니다. 컴퓨터에서 다시 해보시고, 그래도 안 되면 채팅으로 알려주세요.')}
   busy=false;$('work').hidden=true;lock?.release().catch(()=>{});
   lockUi(false);
   paint();
 };
-$('share').onclick=async()=>{try{await navigator.share({files:[out.file]})}catch(e){if(e.name!=='AbortError')show('eg','여기서는 안 됩니다. 위의 저장하기를 눌러주세요.')}};
+$('share').onclick=async()=>{try{await navigator.share({files:[out.file]})}catch(e){if(e.name!=='AbortError'){$('save').hidden=false;show('eg','여기서는 안 됩니다. 저장하기를 눌러주세요.')}}};
 // 이미 열린 탭에서 다른 링크를 누르면 # 뒤만 바뀌고 새로 열리지 않으므로 직접 다시 연다
 addEventListener('hashchange',()=>{if(!busy)location.reload()});
 addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
