@@ -95,7 +95,6 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
     <label class="chk" id="keepbox" hidden><input type="checkbox" id="keep" checked><span>영상에 있던 소리도 같이 넣기</span></label>
     <video id="v" playsinline controls preload="auto" hidden></video>
     <p class="note" id="tipv" hidden></p>
-    <button class="link" id="open" type="button" hidden>노래가 안 맞으면 직접 맞추기</button>
   </section>
 
   <section id="s4" class="off">
@@ -115,6 +114,8 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
     <p>노래마다 제목과 위치를 적은 뒤 누르세요. 끝은 영상 초나 노래 초 중 편한 쪽에 적으면 다른 쪽이 따라 바뀝니다. 비우면 다음 노래나 영상 끝까지 나옵니다.</p>
     <button class="pick" id="mcopy" type="button" style="margin-top:12px">이 설정으로 링크 복사</button>
     <p class="note" id="mout" style="user-select:all"></p>
+    <button class="pick line" id="mtell" type="button" style="margin-top:12px">고객에게 보낼 안내 글 복사</button>
+    <p class="note" id="mtext" style="user-select:all;white-space:pre-wrap"></p>
   </section>
 
   <p class="safe">고르신 영상과 음악은 어디로도 올라가지 않습니다. 지금 쓰시는 기기 안에서만 합쳐집니다.</p>
@@ -149,7 +150,10 @@ for(const[k,v]of q){
 const preset=songs.some(o=>o.segs.length)&&!make;
 if(!songs.length)songs.push(newSong());
 for(const o of songs)if(!o.segs.length)o.segs.push(newSeg());
-let edit=!preset,vid=null,own=null,busy=false,url='',ac=null,nodes=[],out=null;
+// 우리가 정해 보낸 값. 실수로 바꿨을 때 되돌린다.
+if(preset)for(const o of songs)o.was=o.segs.map(g=>({...g}));
+const moved=o=>!!o.was&&o.segs.some((g,k)=>['at','s'].some(x=>g[x]!==o.was[k][x]));
+let vid=null,own=null,busy=false,url='',ac=null,nodes=[],out=null;
 
 const show=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''};
 const clock=s=>{const r=Math.round(s*10)/10,m=Math.floor(r/60);return m?`${m}분 ${Math.round((r-m*60)*10)/10}초`:`${r}초`};
@@ -312,27 +316,29 @@ function draw(){
       const g=el('div','got'),d=el('div'),b=el('button','small','바꾸기');d.append(el('b','',o.f.name),el('span','',clock(o.n/RATE)));b.disabled=busy;b.onclick=()=>pick(o);g.append(d,b);c.append(g);
     }else{const b=el('button','pick',o.loading?'음악 여는 중…':many?`${i+1}번 노래 고르기`:'음악 고르기');b.disabled=o.loading||busy;b.onclick=()=>pick(o);c.append(b)}
     if(o.err){const e=el('p','note bad',o.err);e.setAttribute('role','alert');c.append(e)}
-    if(edit)o.segs.forEach((g,k)=>{
+    o.segs.forEach((g,k)=>{
       const s=el('div','seg'),r1=el('div','row'),r2=el('div','row'),r4=el('div','row');
       r1.append(el('span','','영상 위치'));field(r1,'영상','초부터',()=>g.at,v=>{g.at=v??0;g.auto=false});
       if(make)field(r1,'영상 끝','초까지',()=>endOf(g),v=>{g.end=v;g.se=null});
       r2.append(el('span','','노래 시작'));field(r2,'노래 시작','초부터',()=>g.s,v=>g.s=v??0);
       for(const[t,d,l]of[['−',-.1,'노래 0.1초 앞으로'],['+',.1,'노래 0.1초 뒤로']]){const b=el('button','small',t);b.setAttribute('aria-label',l);b.disabled=busy;b.onclick=()=>{g.s=Math.max(0,r2d(g.s+d));changed()};r2.append(b)}
       if(make){r4.append(el('span','','노래 끝'));field(r4,'노래 끝','초까지',()=>songEnd(g),v=>{g.se=v;g.end=null}).placeholder='자동'}
-      s.append(...(make?[r1,r2,r4]:many||o.segs.length>1?[r1,r2]:[r2]));
+      s.append(...(make?[r1,r2,r4]:[r1,r2]));
       if(make){const r3=el('div','row');r3.append(el('span','','소리'));field(r3,'크기','%',()=>g.g,v=>g.g=Math.min(200,v??100),'n');field(r3,'커지는 시간','초 커짐',()=>g.fi,v=>g.fi=v??0,'n');field(r3,'줄어드는 시간','초 줄어듦',()=>g.fo,v=>g.fo=v,'n');s.append(r3)}
       g.note=el('p','note');s.append(g.note);
-      if(o.segs.length>1){const b=el('button','link','이 구간 빼기');b.onclick=()=>{o.segs.splice(k,1);draw();changed()};s.append(b)}
+      if(o.segs.length>1&&!preset){const b=el('button','link','이 구간 빼기');b.onclick=()=>{o.segs.splice(k,1);draw();changed()};s.append(b)}
       c.append(s);
     });
-    if(edit){
+    if(preset){
+      const b=el('button','small','저희가 맞춘 초로 되돌리기');b.style.marginTop='12px';b.hidden=true;b.disabled=busy;b.onclick=()=>{o.segs=o.was.map(g=>({...g}));draw();changed()};o.back=b;c.append(b);
+    }else{
       const at=()=>Math.round(Math.max(0,...songs.flatMap(x=>x.segs.map(g=>endOf(g)??g.at)))*10)/10;
       if(make){const b=el('button','link','같은 노래 한 번 더');b.onclick=()=>{o.segs.push(newSeg(at(),0));draw();changed()};c.append(b)}
       if(many){const b=el('button','link','이 노래 빼기');b.disabled=busy;b.onclick=()=>{songs.splice(i,1);draw();changed()};c.append(b)}
     }
     const w=el('p','warn');w.hidden=true;o.warn=w;c.append(w);box.append(c);
   });
-  $('add').hidden=!edit;$('add').disabled=busy;$('h2').textContent=many?`2. 구매하신 노래 ${songs.length}곡`:'2. 구매하신 노래';
+  $('add').hidden=preset;$('add').disabled=busy;$('h2').textContent=many?`2. 구매하신 노래 ${songs.length}곡`:'2. 구매하신 노래';
   $('tipm').hidden=songs.every(o=>o.pcm);
   paint();
 }
@@ -345,12 +351,16 @@ function place(){
   });
   for(const f of fields)f();
 }
+const starts=g=>`${g.at?`영상 ${clock(g.at)}부터`:'영상 처음부터'} ${g.s?`이 노래의 ${clock(g.s)} 부분이`:'이 노래가 처음부터'} 나옵니다.`;
 function paint(){
   place();
   const ok=ready();let bad=false;
   $('s3').classList.toggle('off',!ok);$('s4').classList.toggle('off',!ok);
   const P=vid?plan():[];
-  for(const o of songs)for(const g of o.segs)if(g.note)g.note.textContent=make?'끝을 비우면 다음 노래나 영상 끝에 맞춰 작아지며 끝납니다.':'끝나는 시간은 다음 노래나 영상 끝에 맞춰 자동으로 맞춰집니다.';
+  for(const o of songs){
+    if(o.back)o.back.hidden=!moved(o);
+    for(const g of o.segs)if(g.note)g.note.textContent=starts(g)+(make?' 끝을 비우면 다음 노래나 영상 끝에 맞춰 작아지며 끝납니다.':preset?'':' 끝나는 시간은 다음 노래나 영상 끝에 맞춰 자동으로 맞춰집니다.');
+  }
   songs.forEach((o,i)=>{
     const w=[];
     if(songs.some((x,j)=>j<i&&x.segs.some(g=>endOf(g)===null&&o.segs.some(y=>y.at===g.at))))w.push('앞 노래와 같은 때에 시작해서 소리가 겹칩니다. 영상 몇 초부터 나올지 바꿔 주세요.');
@@ -362,7 +372,7 @@ function paint(){
         if(p.own!==null&&p.own<=p.g.at){w.push('노래 끝이 시작보다 빠릅니다. 끝나는 시간을 다시 봐 주세요.');bad=true;continue}
         if(N&&p.L>0){
           const how=p.fo>=.1?` ${clock(p.fo)} 동안 작아지며`:'';
-          N.textContent=p.want-p.end>.01?`노래 파일이 영상 ${clock(p.end)}에서 끝납니다.`:p.want>=vid.dur?`영상 끝(${clock(vid.dur)})에 맞춰${how} 끝납니다.`:`영상 ${clock(p.end)}에서${how} 끝납니다.${p.own===null?' 바로 다음 노래가 나옵니다.':''}`;
+          N.textContent=starts(p.g)+' '+(p.want-p.end>.01?`노래 파일이 영상 ${clock(p.end)}에서 끝납니다.`:p.want>=vid.dur?`영상 끝(${clock(vid.dur)})에 맞춰${how} 끝납니다.`:`영상 ${clock(p.end)}에서${how} 끝납니다.${p.own===null?' 바로 다음 노래가 나옵니다.':''}`);
         }
         if(p.len<=0){w.push(`노래가 ${clock(len)}까지라서 ${clock(p.g.s)}부터는 시작할 수 없습니다.`);bad=true}
         else if(p.g.at>=vid.dur){w.push(`영상이 ${clock(vid.dur)}까지라서 ${clock(p.g.at)}에는 넣을 수 없습니다.`);bad=true}
@@ -372,7 +382,7 @@ function paint(){
     if(o.warn){o.warn.hidden=!w.length;o.warn.textContent=w.join(' ')}
   });
   $('go').disabled=!ok||busy||bad;$('go').hidden=!!out||busy;
-  $('keepbox').hidden=!own;V.muted=!!own&&!$('keep').checked;
+  $('keepbox').hidden=!own||preset;V.muted=!!own&&!$('keep').checked;
 }
 function file(box,btn,f,info){$(btn).hidden=true;const g=$(box);g.hidden=false;g.querySelector('b').textContent=f.name;g.querySelector('span').textContent=info}
 async function step(btn,text,err,job){
@@ -410,9 +420,8 @@ $('fm').onchange=async e=>{
 $('pv').onclick=()=>$('fv').click();$('gv').querySelector('button').onclick=()=>$('fv').click();
 $('add').onclick=()=>{const o=newSong(),last=Math.max(0,...songs.flatMap(x=>x.segs.map(g=>endOf(g)??g.at)));o.segs.push({...newSeg(last),auto:true});songs.push(o);draw();changed()};
 $('keep').onchange=()=>{reset();paint()};
-$('open').onclick=()=>{edit=true;$('open').hidden=true;$('fixed').hidden=true;draw();$('s2').scrollIntoView()};
 
-const lockUi=v=>{for(const b of[$('gv').querySelector('button'),$('keep'),$('open')])b.disabled=v;draw()};
+const lockUi=v=>{for(const b of[$('gv').querySelector('button'),$('keep')])b.disabled=v;draw()};
 $('go').onclick=async()=>{
   if(!ready()||busy)return;
   busy=true;V.pause();show('eg','');lockUi(true);
@@ -438,18 +447,25 @@ addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''
 
 $('tipl').hidden=preset||make;
 if(q.get('k')==='0')$('keep').checked=false;
-if(preset){$('open').hidden=false;show('fixed','노래 위치는 저희가 맞춰 두었습니다. 파일만 올려주세요.')}
+if(preset)show('fixed','저희가 맞춘 초가 미리 들어가 있습니다. 그대로 두고 파일만 올려주세요.');
 if(make){
   $('maker').hidden=false;
-  $('mcopy').onclick=async()=>{
+  const link=()=>{
     const p=new URLSearchParams();
     songs.forEach((o,i)=>{
       p.append('n',o.name||(songs.length>1?`${i+1}번 노래`:''));if(o.pcm)p.append('d',(o.n/RATE).toFixed(1));
       for(const g of o.segs)p.append('p',[g.at,g.s,endOf(g)??'',g.g===100?'':g.g,g.fi||'',g.fo??''].join('_').replace(/_+$/,''));
     });
     if(!$('keep').checked)p.append('k','0');
-    const u=location.href.split('#')[0]+'#'+p.toString();$('mout').textContent=u;try{await navigator.clipboard.writeText(u)}catch{}
+    return location.href.split('#')[0]+'#'+p.toString();
   };
+  const put=async(id,t)=>{$(id).textContent=t;try{await navigator.clipboard.writeText(t)}catch{}};
+  $('mcopy').onclick=()=>put('mout',link());
+  // 칸에 그대로 넣을 수 있게 분으로 바꾸지 않고 초로 적는다
+  $('mtell').onclick=()=>put('mtext',[
+    '아래 링크에서 받으신 영상이랑 구매하신 노래 파일을 올려주세요. 초는 미리 넣어 두었습니다. 혹시 숫자가 다르게 보이면 이렇게 넣어주세요.','',
+    ...songs.flatMap((o,i)=>[`${songs.length>1?i+1+'번 노래':'노래'}: ${o.name||'(제목)'}${o.pcm?` (${clock(Math.round(o.n/RATE))}짜리)`:''}`,...o.segs.map(g=>`영상 위치 ${g.at}초, 노래 시작 ${g.s}초`),'']),
+    '합치기 누르고 저장하신 뒤에 한번 확인 부탁드려요.',link()].join('\n'));
 }
 /* 카톡 안에서는 저장이 막히므로 기본 브라우저로 넘긴다 */
 const ua=navigator.userAgent;
