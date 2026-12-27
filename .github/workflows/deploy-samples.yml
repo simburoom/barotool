@@ -32,6 +32,7 @@ jobs:
           U=https://baro-samples.simburoomgo.workers.dev
           curl -sSI "$U/" | tee /tmp/h; grep -qi 'x-robots-tag: noindex' /tmp/h
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/v/kinder.mp4")" = 404
+          curl -sS "$U/" | cmp - public/index.html
           for f in public/v/*.mp4; do
             n=$(basename "$f")
             test "$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' -H 'Range: bytes=0-1' "$U/v/$n")" = "206 2"
