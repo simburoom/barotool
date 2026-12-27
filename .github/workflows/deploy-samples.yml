@@ -1,0 +1,40 @@
+name: deploy-samples-gallery
+on:
+  push:
+    branches: [claude/project-thread-ikm0jn]
+    paths: ["samples-gallery/**", ".github/workflows/deploy-samples.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-samples-gallery
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: samples-gallery
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - name: Deploy
+        run: npx wrangler deploy
+      - name: Smoke test
+        run: |
+          sleep 20
+          U=https://baro-samples.simburoomgo.workers.dev
+          curl -sSI "$U/" | tee /tmp/h; grep -qi 'x-robots-tag: noindex' /tmp/h
+          for f in public/v/*.mp4; do
+            n=$(basename "$f")
+            test "$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' -H 'Range: bytes=0-1' "$U/v/$n")" = "206 2"
+            curl -sS -w "$n %{http_code} %{time_starttransfer}s %{time_total}s\n" -o /tmp/v.mp4 "$U/v/$n"
+            cmp /tmp/v.mp4 "$f"
+          done
+          for f in public/p/*.jpg; do test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/p/$(basename "$f")")" = 200; done

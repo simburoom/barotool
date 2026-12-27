@@ -1,0 +1,1 @@
+{ "name": "baro-samples", "private": true, "devDependencies": { "wrangler": "^4" } }
