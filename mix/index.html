@@ -95,6 +95,7 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
     <label class="chk" id="keepbox" hidden><input type="checkbox" id="keep" checked><span>영상에 있던 소리도 같이 넣기</span></label>
     <video id="v" playsinline controls preload="auto" hidden></video>
     <p class="note" id="tipv" hidden></p>
+    <button class="link" id="open" type="button" hidden>노래가 안 맞으면 직접 맞추기</button>
   </section>
 
   <section id="s4" class="off">
@@ -153,7 +154,8 @@ for(const o of songs)if(!o.segs.length)o.segs.push(newSeg());
 // 우리가 정해 보낸 값. 실수로 바꿨을 때 되돌린다.
 if(preset)for(const o of songs)o.was=o.segs.map(g=>({...g}));
 const moved=o=>!!o.was&&o.segs.some((g,k)=>['at','s'].some(x=>g[x]!==o.was[k][x]));
-let vid=null,own=null,busy=false,url='',ac=null,nodes=[],out=null;
+// 링크로 들어온 고객에게는 초 칸을 숨기고 파일 고르는 칸만 보인다(형 결정 12-27)
+let edit=!preset,vid=null,own=null,busy=false,url='',ac=null,nodes=[],out=null;
 
 const show=(id,t)=>{$(id).hidden=!t;$(id).textContent=t||''};
 const clock=s=>{const r=Math.round(s*10)/10,m=Math.floor(r/60);return m?`${m}분 ${Math.round((r-m*60)*10)/10}초`:`${r}초`};
@@ -316,7 +318,7 @@ function draw(){
       const g=el('div','got'),d=el('div'),b=el('button','small','바꾸기');d.append(el('b','',o.f.name),el('span','',clock(o.n/RATE)));b.disabled=busy;b.onclick=()=>pick(o);g.append(d,b);c.append(g);
     }else{const b=el('button','pick',o.loading?'음악 여는 중…':many?`${i+1}번 노래 고르기`:'음악 고르기');b.disabled=o.loading||busy;b.onclick=()=>pick(o);c.append(b)}
     if(o.err){const e=el('p','note bad',o.err);e.setAttribute('role','alert');c.append(e)}
-    o.segs.forEach((g,k)=>{
+    if(edit)o.segs.forEach((g,k)=>{
       const s=el('div','seg'),r1=el('div','row'),r2=el('div','row'),r4=el('div','row');
       r1.append(el('span','','영상 위치'));field(r1,'영상','초부터',()=>g.at,v=>{g.at=v??0;g.auto=false});
       if(make)field(r1,'영상 끝','초까지',()=>endOf(g),v=>{g.end=v;g.se=null});
@@ -421,7 +423,9 @@ $('pv').onclick=()=>$('fv').click();$('gv').querySelector('button').onclick=()=>
 $('add').onclick=()=>{const o=newSong(),last=Math.max(0,...songs.flatMap(x=>x.segs.map(g=>endOf(g)??g.at)));o.segs.push({...newSeg(last),auto:true});songs.push(o);draw();changed()};
 $('keep').onchange=()=>{reset();paint()};
 
-const lockUi=v=>{for(const b of[$('gv').querySelector('button'),$('keep')])b.disabled=v;draw()};
+$('open').onclick=()=>{edit=true;$('open').hidden=true;draw();$('s2').scrollIntoView()};
+
+const lockUi=v=>{for(const b of[$('gv').querySelector('button'),$('keep'),$('open')])b.disabled=v;draw()};
 $('go').onclick=async()=>{
   if(!ready()||busy)return;
   busy=true;V.pause();show('eg','');lockUi(true);
@@ -447,7 +451,7 @@ addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''
 
 $('tipl').hidden=preset||make;
 if(q.get('k')==='0')$('keep').checked=false;
-if(preset)show('fixed','저희가 맞춘 초가 미리 들어가 있습니다. 그대로 두고 파일만 올려주세요.');
+if(preset){$('open').hidden=false;show('fixed','노래 위치는 저희가 맞춰 두었습니다. 파일만 올려주세요.')}
 if(make){
   $('maker').hidden=false;
   const link=()=>{
@@ -463,7 +467,7 @@ if(make){
   $('mcopy').onclick=()=>put('mout',link());
   // 칸에 그대로 넣을 수 있게 분으로 바꾸지 않고 초로 적는다
   $('mtell').onclick=()=>put('mtext',[
-    '아래 링크에서 받으신 영상이랑 구매하신 노래 파일을 올려주세요. 초는 미리 넣어 두었습니다. 혹시 숫자가 다르게 보이면 이렇게 넣어주세요.','',
+    '아래 링크에서 받으신 영상이랑 구매하신 노래 파일을 올려주세요. 노래 위치는 미리 맞춰 두었습니다. 혹시 초를 직접 넣으셔야 하면 이렇게 넣어주세요.','',
     ...songs.flatMap((o,i)=>[`${songs.length>1?i+1+'번 노래':'노래'}: ${o.name||'(제목)'}${o.pcm?` (${clock(Math.round(o.n/RATE))}짜리)`:''}`,...o.segs.map(g=>`영상 위치 ${g.at}초, 노래 시작 ${g.s}초`),'']),
     '합치기 누르고 저장하신 뒤에 한번 확인 부탁드려요.',link()].join('\n'));
 }
