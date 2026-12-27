@@ -119,7 +119,7 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
 import * as MB from './lib.js';
 /* 링크에 미리 넣는 값(# 뒤라서 서버로 가지 않음). 순서대로 읽는다.
    n 노래 제목(새 노래 시작) · d 우리가 맞춘 음원 길이(초)
-   p 그 노래를 쓰는 구간 = 영상초,노래초,영상끝초,크기%,커지는초,줄어드는초 (뒤는 비워도 됨. 한 노래에 여러 번 가능)
+   p 그 노래를 쓰는 구간 = 영상초_노래초_영상끝초_크기%_커지는초_줄어드는초 (쉼표도 읽음. 뒤는 비워도 됨. 한 노래에 여러 번 가능)
    k=0 영상 소리 빼기 · make 링크 만드는 화면 · 한 곡이면 s=노래 시작 초 만 써도 됨 */
 const $=id=>document.getElementById(id),RATE=48000;
 const q=new URLSearchParams(location.hash.slice(1)),make=q.has('make');
@@ -137,7 +137,7 @@ for(const[k,v]of q){
   const o=songs[songs.length-1];
   if(k==='d')o.d=val(v,0);
   else if(k==='s')o.segs.push(newSeg(0,val(v,0)));
-  else if(k==='p'){const a=v.split(',');o.segs.push({at:val(a[0],0),s:val(a[1],0),end:val(a[2]),se:null,g:Math.min(200,val(a[3],100)),fi:val(a[4],0),fo:val(a[5])})}
+  else if(k==='p'){const a=v.split(/[_,]/);o.segs.push({at:val(a[0],0),s:val(a[1],0),end:val(a[2]),se:null,g:Math.min(200,val(a[3],100)),fi:val(a[4],0),fo:val(a[5])})}
 }
 const preset=songs.some(o=>o.segs.length)&&!make;
 if(!songs.length)songs.push(newSong());
@@ -407,6 +407,8 @@ $('go').onclick=async()=>{
   paint();
 };
 $('share').onclick=async()=>{try{await navigator.share({files:[out.file]})}catch(e){if(e.name!=='AbortError')show('eg','여기서는 안 됩니다. 위의 저장하기를 눌러주세요.')}};
+// 이미 열린 탭에서 다른 링크를 누르면 # 뒤만 바뀌고 새로 열리지 않으므로 직접 다시 연다
+addEventListener('hashchange',()=>{if(!busy)location.reload()});
 addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
 
 if(q.get('k')==='0')$('keep').checked=false;
@@ -417,10 +419,10 @@ if(make){
     const p=new URLSearchParams();
     songs.forEach((o,i)=>{
       p.append('n',o.name||(songs.length>1?`${i+1}번 노래`:''));if(o.pcm)p.append('d',(o.n/RATE).toFixed(1));
-      for(const g of o.segs)p.append('p',[g.at,g.s,endOf(g)??'',g.g===100?'':g.g,g.fi||'',g.fo??''].join(',').replace(/,+$/,''));
+      for(const g of o.segs)p.append('p',[g.at,g.s,endOf(g)??'',g.g===100?'':g.g,g.fi||'',g.fo??''].join('_').replace(/_+$/,''));
     });
     if(!$('keep').checked)p.append('k','0');
-    const u=location.href.split('#')[0]+'#'+p.toString().replaceAll('%2C',',');$('mout').textContent=u;try{await navigator.clipboard.writeText(u)}catch{}
+    const u=location.href.split('#')[0]+'#'+p.toString();$('mout').textContent=u;try{await navigator.clipboard.writeText(u)}catch{}
   };
 }
 /* 카톡 안에서는 저장이 막히므로 기본 브라우저로 넘긴다 */
