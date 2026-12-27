@@ -95,7 +95,8 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
     <label class="chk" id="keepbox" hidden><input type="checkbox" id="keep" checked><span>영상에 있던 소리도 같이 넣기</span></label>
     <video id="v" playsinline controls preload="auto" hidden></video>
     <p class="note" id="tipv" hidden></p>
-    <button class="link" id="open" type="button" hidden>노래가 안 맞으면 직접 맞추기</button>
+    <p class="note mute" hidden>소리가 안 나면 진동(무음) 모드를 풀고 음량을 올려주세요.</p>
+    <button class="pick line" id="son" type="button" style="margin-top:12px" hidden>소리 켜고 재생하기</button>
   </section>
 
   <section id="s4" class="off">
@@ -103,9 +104,12 @@ label.chk input{width:24px;height:24px;flex:none;accent-color:var(--go)}
     <button class="pick" id="go" type="button" disabled>합치기</button>
     <div id="work" role="status" hidden><p id="wt"></p><div class="bar"><i id="fill"></i></div></div>
     <div id="done" hidden>
-      <p style="margin-bottom:12px"><b>다 됐습니다!</b> 저장하신 뒤 끝까지 한번 재생해 봐주세요.</p>
+      <p style="margin-bottom:12px"><b>다 됐습니다!</b> 소리까지 들어간 영상입니다. 한번 재생해 보시고 저장해 주세요.</p>
+      <video id="r" playsinline controls preload="auto" style="margin:0 0 12px"></video>
+      <p class="note mute" style="margin:0 0 12px" hidden>소리가 안 나면 진동(무음) 모드를 풀고 음량을 올려주세요.</p>
       <a class="pick" id="save">저장하기</a>
       <button class="pick line" id="share" type="button" hidden>사진첩에 저장하거나 보내기</button>
+      <button class="link" id="open" type="button" style="margin-top:10px" hidden>노래가 안 맞으면 직접 맞추기</button>
     </div>
     <p class="note bad" id="eg" role="alert" hidden></p>
   </section>
@@ -296,10 +300,20 @@ function slice(p){
 }
 for(const e of['playing','seeked'])V.addEventListener(e,play);
 for(const e of['pause','seeking','waiting','ended'])V.addEventListener(e,stop);
-V.addEventListener('play',()=>{ac??=new AudioContext();ac.resume()});
+// 미리보기 소리는 웹 오디오로 낸다. 폰은 화면을 누른 순간에만 소리를 켤 수 있고, 아이폰은 무음 스위치도 따르므로 재생용이라고 알린다.
+function wake(){
+  if(!edit)return;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  ac??=new AudioContext();if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+for(const e of['touchend','click'])addEventListener(e,wake,true);
+V.addEventListener('play',wake);
+V.addEventListener('playing',()=>setTimeout(()=>{$('son').hidden=V.paused||!ready()||ac?.state==='running'},1000));
+$('son').onclick=async()=>{wake();$('son').hidden=true;await V.play().catch(()=>{});play()};
+$('r').addEventListener('play',()=>V.pause());
 V.addEventListener('error',()=>{if(V.src){V.hidden=true;show('tipv','이 기기에서는 미리보기가 안 되지만 합치기는 하실 수 있습니다.')}});
 
-function reset(){if(out){URL.revokeObjectURL(out.url);out=null}$('done').hidden=true;show('eg','')}
+function reset(){if(out){$('r').removeAttribute('src');$('r').load();URL.revokeObjectURL(out.url);out=null}$('done').hidden=true;show('eg','')}
 const fields=[];
 function changed(){reset();for(const o of songs)for(const g of o.segs)g.buf=null;paint();play()}
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;if(t==='button')e.type='button';return e};
@@ -355,6 +369,8 @@ function place(){
 }
 const starts=g=>`${g.at?`영상 ${clock(g.at)}부터`:'영상 처음부터'} ${g.s?`이 노래의 ${clock(g.s)} 부분이`:'이 노래가 처음부터'} 나옵니다.`;
 function paint(){
+  // 링크로 온 고객은 미리보기 대신 합친 영상을 바로 틀어 본다
+  $('s3').hidden=!edit;
   place();
   const ok=ready();let bad=false;
   $('s3').classList.toggle('off',!ok);$('s4').classList.toggle('off',!ok);
@@ -368,7 +384,7 @@ function paint(){
     if(songs.some((x,j)=>j<i&&x.segs.some(g=>endOf(g)===null&&o.segs.some(y=>y.at===g.at))))w.push('앞 노래와 같은 때에 시작해서 소리가 겹칩니다. 영상 몇 초부터 나올지 바꿔 주세요.');
     if(o.pcm){
       const len=o.n/RATE;
-      if(o.d&&Math.abs(o.d-len)>1.5)w.push(`저희가 맞춘 노래는 ${clock(o.d)}인데 이 파일은 ${clock(len)}입니다. 다른 버전이면 시작 위치가 어긋날 수 있으니 미리보기로 꼭 확인해 주세요.`);
+      if(o.d&&Math.abs(o.d-len)>1.5)w.push(`저희가 맞춘 노래는 ${clock(o.d)}인데 이 파일은 ${clock(len)}입니다. 다른 버전이면 시작 위치가 어긋날 수 있으니 합친 뒤에 꼭 재생해서 확인해 주세요.`);
       for(const p of P)if(p.i===i){
         const N=p.g.note;
         if(p.own!==null&&p.own<=p.g.at){w.push('노래 끝이 시작보다 빠릅니다. 끝나는 시간을 다시 봐 주세요.');bad=true;continue}
@@ -423,7 +439,7 @@ $('pv').onclick=()=>$('fv').click();$('gv').querySelector('button').onclick=()=>
 $('add').onclick=()=>{const o=newSong(),last=Math.max(0,...songs.flatMap(x=>x.segs.map(g=>endOf(g)??g.at)));o.segs.push({...newSeg(last),auto:true});songs.push(o);draw();changed()};
 $('keep').onchange=()=>{reset();paint()};
 
-$('open').onclick=()=>{edit=true;$('open').hidden=true;draw();$('s2').scrollIntoView()};
+$('open').onclick=()=>{edit=true;$('open').hidden=true;$('fixed').hidden=true;draw();$('s2').scrollIntoView()};
 
 const lockUi=v=>{for(const b of[$('gv').querySelector('button'),$('keep'),$('open')])b.disabled=v;draw()};
 $('go').onclick=async()=>{
@@ -437,6 +453,7 @@ $('go').onclick=async()=>{
     const name=vid.f.name.replace(/\.[^.]+$/,'')+'_음악.mp4';
     out={url:URL.createObjectURL(b),file:new File([b],name,{type:'video/mp4'})};
     $('save').href=out.url;$('save').download=name;
+    $('r').src=out.url;
     let can=false;try{can=matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[out.file]})}catch{}
     $('share').hidden=!can;$('done').hidden=false;
   }catch(e){console.error(e);show('eg','합치는 중에 문제가 생겼습니다. 컴퓨터에서 다시 해보시고, 그래도 안 되면 채팅으로 알려주세요.')}
@@ -450,6 +467,7 @@ addEventListener('hashchange',()=>{if(!busy)location.reload()});
 addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
 
 $('tipl').hidden=preset||make;
+if(matchMedia('(pointer:coarse)').matches)for(const e of document.querySelectorAll('.mute'))e.hidden=false;
 if(q.get('k')==='0')$('keep').checked=false;
 if(preset){$('open').hidden=false;show('fixed','노래 위치는 저희가 맞춰 두었습니다. 파일만 올려주세요.')}
 if(make){
