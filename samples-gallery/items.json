@@ -2,6 +2,11 @@
  "real": [],
  "samples": [
   {
+   "id": "wedding2",
+   "title": "결혼 식전",
+   "sec": 94
+  },
+  {
    "id": "dol",
    "title": "돌잔치",
    "sec": 40
@@ -10,11 +15,6 @@
    "id": "chilsun",
    "title": "칠순 · 팔순",
    "sec": 58
-  },
-  {
-   "id": "wedding2",
-   "title": "결혼 식전",
-   "sec": 94
   },
   {
    "id": "retire",
