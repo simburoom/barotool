@@ -33,6 +33,8 @@ jobs:
           U=https://baro-samples.simburoomgo.workers.dev
           curl -sSI "$U/" | tee /tmp/h; grep -qi 'x-robots-tag: noindex' /tmp/h
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/v/kinder.mp4")" = 404
+          # 배포가 퍼지는 데 시간이 걸릴 수 있어 새 화면이 나올 때까지 최대 2분 기다린다
+          for i in $(seq 24); do curl -sS "$U/" | cmp -s - public/index.html && break; sleep 5; done
           curl -sS "$U/" | cmp - public/index.html
           for f in public/v/*.mp4; do
             n=$(basename "$f")
