@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """items.json 순서대로 public/index.html 을 만든다.
+"store": true 인 항목은 저장소에 파일이 없고 따로 올려 둔 것이다(올리기.md).
 real(실제 작업)이 비어 있으면 그 구역과 소제목은 화면에 나오지 않는다."""
 import html
 import json
@@ -11,7 +12,7 @@ ROOT = Path(__file__).parent
 def card(item, lazy):
     vid, title = item["id"], html.escape(item["title"])
     for path in (f"v/{vid}.mp4", f"p/{vid}.jpg"):
-        if not (ROOT / "public" / path).exists():
+        if not item.get("store") and not (ROOT / "public" / path).exists():
             raise SystemExit(f"파일이 없습니다: {path}")
     m, s = divmod(item["sec"], 60)
     dur = f"{m}분 {s}초" if m else f"{s}초"

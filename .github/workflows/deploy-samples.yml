@@ -43,3 +43,9 @@ jobs:
             cmp /tmp/v.mp4 "$f"
           done
           for f in public/p/*.jpg; do test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/p/$(basename "$f")")" = 200; done
+          # 저장소에 없는 영상(store)은 열리는지만 본다
+          for n in $(python3 -c 'import json;d=json.load(open("items.json"));print(*[x["id"] for x in d["real"]+d["samples"] if x.get("store")])'); do
+            test "$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' -H 'Range: bytes=0-1' "$U/v/$n.mp4")" = "206 2"
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$U/p/$n.jpg")" = 200
+          done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT --data x "$U/v/test.mp4")" = 403
