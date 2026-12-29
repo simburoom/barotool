@@ -13,13 +13,15 @@ def card(item, lazy):
     for path in (f"v/{vid}.mp4", f"p/{vid}.jpg"):
         if not (ROOT / "public" / path).exists():
             raise SystemExit(f"파일이 없습니다: {path}")
+    m, s = divmod(item["sec"], 60)
+    dur = f"{m}분 {s}초" if m else f"{s}초"
     tall = " tall" if item.get("tall") else ""
     loading = 'loading="lazy" ' if lazy else ""
     return (
         f'<li class="c{tall}"><div class="f">'
         f'<video src="v/{vid}.mp4" poster="p/{vid}.jpg" preload="none" playsinline webkit-playsinline controls></video>'
         f'<button type="button" class="play" aria-label="{title} 재생"><img src="p/{vid}.jpg" alt="" {loading}decoding="async">'
-        f'<i></i><span>{item["sec"]}초</span></button></div><h3>{title}</h3></li>'
+        f'<i></i><span>{dur}</span></button></div><h3>{title}</h3></li>'
     )
 
 
