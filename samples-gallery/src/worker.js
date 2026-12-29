@@ -26,7 +26,7 @@ export default {
     let res = await env.ASSETS.fetch(new Request(req.url, { method: video ? "GET" : req.method, headers: h, redirect: "manual" }));
     if (res.status === 404 && NAME.test(path)) {
       const body = await env.MEDIA.get(path, "arrayBuffer");
-      if (body) res = new Response(body, { headers: { "Content-Type": video ? "video/mp4" : "image/jpeg", "Cache-Control": "public, max-age=3600" } });
+      if (body) res = new Response(body, { headers: { "Content-Type": video ? "video/mp4" : "image/jpeg", "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "https://kmong.com" } });
     }
     const out = new Headers(res.headers);
     out.set("X-Robots-Tag", "noindex, nofollow");
@@ -36,7 +36,7 @@ export default {
     const size = buf.byteLength;
     out.set("Content-Type", "video/mp4");
     out.set("Accept-Ranges", "bytes");
-    out.set("Cache-Control", "public, max-age=86400");
+    out.set("Cache-Control", res.headers.has("Access-Control-Allow-Origin") ? "public, max-age=3600" : "public, max-age=86400");
     const m = /^bytes=(\d*)-(\d*)$/.exec(range || "");
     let a = 0, b = size - 1, status = 200;
     if (m && (m[1] || m[2])) {

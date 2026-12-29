@@ -2,14 +2,15 @@
  "real": [],
  "samples": [
   {
+   "id": "dol1",
+   "title": "돌잔치",
+   "sec": 36,
+   "store": true
+  },
+  {
    "id": "wedding2",
    "title": "결혼 식전",
    "sec": 94
-  },
-  {
-   "id": "dol",
-   "title": "돌잔치",
-   "sec": 40
   },
   {
    "id": "chilsun",
