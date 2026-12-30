@@ -2,30 +2,34 @@
  "real": [],
  "samples": [
   {
-   "id": "dol1",
+   "id": "dol2",
    "title": "돌잔치",
-   "sec": 36,
+   "sec": 37,
    "store": true
   },
   {
-   "id": "wedding2",
+   "id": "wedding3",
    "title": "결혼 식전",
-   "sec": 94
+   "sec": 88,
+   "store": true
   },
   {
-   "id": "chilsun",
+   "id": "chilsun2",
    "title": "칠순 · 팔순",
-   "sec": 58
+   "sec": 61,
+   "store": true
   },
   {
-   "id": "retire",
+   "id": "retire2",
    "title": "퇴직",
-   "sec": 38
+   "sec": 38,
+   "store": true
   },
   {
-   "id": "trip",
+   "id": "trip2",
    "title": "여행 · 일상",
-   "sec": 22
+   "sec": 36,
+   "store": true
   },
   {
    "id": "company",
@@ -33,14 +37,16 @@
    "sec": 28
   },
   {
-   "id": "school",
+   "id": "school2",
    "title": "초등 · 중학교 졸업",
-   "sec": 39
+   "sec": 37,
+   "store": true
   },
   {
-   "id": "group",
+   "id": "group2",
    "title": "교회 · 모임 1년",
-   "sec": 38
+   "sec": 38,
+   "store": true
   },
   {
    "id": "recital",
