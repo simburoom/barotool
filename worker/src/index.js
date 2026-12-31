@@ -219,7 +219,8 @@ const strip = s => String(s || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
   .replace(/&#(x[0-9a-f]+|\d+);/gi, (m, c) => { const n = c[0].toLowerCase() === "x" ? parseInt(c.slice(1), 16) : +c; return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m; })
   .replace(/\s+/g, " ").trim();
-const cut = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s);
+// 이모지 한가운데서 잘리면 깨진 글자가 남아 AI 요청이 통째로 거절된다. 반쪽 이모지는 떼고 자른다.
+const cut = (s, n) => (s.length > n ? s.slice(0, n).replace(/[\uD800-\uDBFF]$/, "") + "…" : s);
 
 // ---------- 소스별 수집기 ----------
 const WEAR = [[-5, "두꺼운 패딩에 목도리·장갑까지"], [4, "패딩이나 두꺼운 코트"], [8, "코트나 경량 패딩"], [11, "자켓이나 트렌치코트에 니트"],
@@ -457,11 +458,13 @@ async function checkAlerts(env) {
   if (keep.length !== list.length) await env.KV.put("alerts", JSON.stringify(keep));
 }
 
+// 평일·토요일과 겹치는 공휴일(대체공휴일 포함). 지하철은 공휴일 시간표로 다닌다. 해마다 12월에 다음 해 날짜를 더한다.
+const HOLIDAYS = new Set(["2027-01-01", "2027-02-06", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-01", "2027-05-03", "2027-05-05", "2027-05-13", "2027-07-17", "2027-07-19", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-04", "2027-10-09", "2027-10-11", "2027-12-25", "2027-12-27"]);
 // 지하철 첫차·막차(서울 열린데이터광장 OA-15492, 서울 1~9호선). 요일별 표를 한 번 받아 KV에 8일 보관한다.
 const hhmm6 = s => (/^\d{6}$/.test(s || "") ? `${String(+s.slice(0, 2) % 24).padStart(2, "0")}:${s.slice(2, 4)}` : "");
 async function subwayTimes(env, station) {
   if (!env.SEOUL_KEY || !station) return null;
-  const kd = new Date(Date.now() + 9 * 3600e3).getUTCDay(), dow = kd === 0 ? 3 : kd === 6 ? 2 : 1, ck = "sfl:" + dow;
+  const kd = new Date(Date.now() + 9 * 3600e3).getUTCDay(), dow = kd === 0 || HOLIDAYS.has(kstDay()) ? 3 : kd === 6 ? 2 : 1, ck = "sfl:" + dow;
   let all = await env.KV.get(ck, "json").catch(() => null);
   if (!all) {
     all = {};
@@ -931,7 +934,7 @@ async function build(q, env, quick, who, emit) {
     "수집 자료:",
     ...items.map((x, i) => `[${i}] (${x.src}, ${x.date_only ? (x.age || "오늘/어제 작성") : ago(x.time)}) ${x.title || ""} ${x.text ? "— " + x.text : ""}`),
     webNotes ? "웹 검색 조사 메모(각 줄의 시점 표기를 따른다):\n" + webNotes : "",
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n").toWellFormed();
 
   const outItems = so => items.map((x, i) => ({ i, rel: so?.relevant ? so.relevant.includes(i) : x.src !== "스레드", src: x.src, title: x.title || "", text: x.text || "", url: x.url, site: x.site || "",
     time: x.time, date_only: !!x.date_only, age: x.age, thumb: x.thumb, live: x.live, media: x.media || undefined, pic: x.pic || undefined, rides: x.rides }));
@@ -939,16 +942,17 @@ async function build(q, env, quick, who, emit) {
   if (emit) await emit({ partial: true, query: q, place, notice, items: outItems(null) });
   let so = null;
   if (aiOn) {
+    // 요약이 실패해도 날씨·교통·소식은 그대로 보여 준다(요약만 빠지고, 보관하지 않아 다음 검색에서 다시 시도).
     const sum = await client.messages.parse({
       model, max_tokens: 4000, output_config: { effort: "low", format: zodOutputFormat(SummarySchema) },
       system: SUMMARY_SYSTEM, messages: [{ role: "user", content: material }],
-    });
-    add.ai = 1; tok(sum.usage);
-    so = sum.parsed_output;
+    }).catch(e => { console.log("summary error", e?.message); errors.push("summary: " + String(e?.message || e).slice(0, 300)); return null; });
+    add.ai = 1; tok(sum?.usage);
+    so = sum?.parsed_output || null;
     if (so) {
       so.level = "기본 정보";
       so.headline = fixHanja(so.headline);
-      for (const x of [...(so.tips || []), ...(so.points || [])]) x.text = fixHanja(x.text);
+      for (const x of [...(so.tips || []), ...(so.points || [])]) x.text = fixHanja(x.text).replace(/\s*\([^()]*시점 미상[^()]*\)/g, "");
       // 현장 글 요약: 근거가 최근 3시간 스레드 글이고, 남의 글을 전하는 말투일 때만 내보낸다.
       const pn = so.posts_now || {}, pr = [...new Set(pn.refs || [])].filter(i => items[i]?.src === "스레드" && now - new Date(items[i].time) < 3 * 3600e3);
       const pt = fixHanja(pn.text).trim();
