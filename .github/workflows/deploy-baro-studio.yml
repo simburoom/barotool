@@ -1,0 +1,32 @@
+name: deploy-baro-studio
+on:
+  push:
+    branches: [claude/project-thread-p9hfhb]
+    paths: ["baro-studio/**", ".github/workflows/deploy-baro-studio.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-baro-studio
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: baro-studio
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npx wrangler deploy
+      - run: |
+          sleep 20
+          U=https://baro-studio.simburoomgo.workers.dev/
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$U")" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X PUT --data x "$U")" = 403

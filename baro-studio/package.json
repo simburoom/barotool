@@ -1,0 +1,1 @@
+{ "name": "baro-studio", "private": true, "devDependencies": { "wrangler": "^4" } }

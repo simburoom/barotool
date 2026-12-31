@@ -1,0 +1,9 @@
+name = "baro-studio"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# 소개 페이지 내용을 두는 곳. id 를 비워 두면 처음 배포할 때 만들어진다
+[[kv_namespaces]]
+binding = "PAGE"
