@@ -37,6 +37,13 @@
    "sec": 28
   },
   {
+   "id": "lodge1",
+   "title": "숙소 · 펜션",
+   "sec": 29,
+   "tall": true,
+   "store": true
+  },
+  {
    "id": "school2",
    "title": "초등 · 중학교 졸업",
    "sec": 37,
