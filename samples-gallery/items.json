@@ -14,33 +14,30 @@
    "store": true
   },
   {
+   "id": "company",
+   "title": "가게 · 회사 소개",
+   "sec": 28
+  },
+  {
+   "id": "lecture",
+   "title": "강의 자막",
+   "sec": 39
+  },
+  {
    "id": "chilsun2",
    "title": "칠순 · 팔순",
    "sec": 61,
    "store": true
   },
   {
+   "id": "game",
+   "title": "게임 방송",
+   "sec": 29
+  },
+  {
    "id": "retire2",
    "title": "퇴직",
    "sec": 38,
-   "store": true
-  },
-  {
-   "id": "trip3",
-   "title": "여행 · 일상",
-   "sec": 36,
-   "store": true
-  },
-  {
-   "id": "company",
-   "title": "가게 · 회사 소개",
-   "sec": 28
-  },
-  {
-   "id": "lodge1",
-   "title": "숙소 · 펜션",
-   "sec": 29,
-   "tall": true,
    "store": true
   },
   {
@@ -61,6 +58,19 @@
    "sec": 25
   },
   {
+   "id": "trip3",
+   "title": "여행 · 일상",
+   "sec": 36,
+   "store": true
+  },
+  {
+   "id": "lodge1",
+   "title": "숙소 · 펜션",
+   "sec": 29,
+   "tall": true,
+   "store": true
+  },
+  {
    "id": "poem",
    "title": "시 · 글",
    "sec": 36
@@ -71,20 +81,10 @@
    "sec": 36
   },
   {
-   "id": "lecture",
-   "title": "강의 자막",
-   "sec": 39
-  },
-  {
    "id": "beauty",
    "title": "뷰티 쇼츠",
    "sec": 28,
    "tall": true
-  },
-  {
-   "id": "game",
-   "title": "게임 방송",
-   "sec": 29
   }
  ]
 }
