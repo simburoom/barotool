@@ -15,7 +15,8 @@ for (const m in T) T[m].forEach((v, i) => { const r = B.incomeTax(m * 1000, i + 
 assert.equal(bad, 0);
 assert.equal(B.incomeTax(12e6, 1), 1507400 + 25000 + 686000);
 const r = B.netPay({ monthly: 3e6, year: 2027 });
-assert.deepEqual([r.pension, r.health, r.ltc, r.employ], [140000, 100660, 13990, 25200]);
+assert.deepEqual([r.pension, r.health, r.ltc, r.employ], [140000, 100660, 13990, 28000]);
+assert.equal(B.netPay({ monthly: 3e6, year: 2026 }).employ, 25200);
 assert.equal(B.netPay({ monthly: 3e6, year: 2026 }).pension, 133000);
 assert.equal(B.currentYear(new Date(2026, 11, 31)), 2026);
 assert.equal(B.currentYear(new Date(2027, 0, 1)), 2027);
