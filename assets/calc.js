@@ -4,11 +4,11 @@
 //  2027 국민연금 10%(근로자 5%): 보건복지부 mohw.go.kr mid=a10714060000
 //  2027 건강보험 7.19% 동결: 제15차 건정심(2026-09-08) korea.kr newsId=156780681
 //  2027 장기요양 소득 대비 0.9994%: 제5차 장기요양위원회 korea.kr newsId=148974757
-//  고용보험(실업급여) 근로자 0.9%: 현행값. 2.0%(근로자 1.0%) 인상안은 2026-12-22 기준 미확정이라 넣지 않음
+//  고용보험(실업급여) 2027년 2.0%(근로자 1.0%), 2026년 1.8%(근로자 0.9%): 2026-12-29 국무회의 의결 moel.go.kr news_seq=20490
 //  국민연금 기준소득월액 41만~659만: 2027년 6월까지. 7월 이후 값은 고시되면 갱신
 const RATES = {
   2026: { year: 2026, pension: 0.0475, pensionMin: 410000, pensionMax: 6590000, health: 0.03595, ltcOfHealth: 0.9448 / 7.19, employ: 0.009, minWage: 10320 },
-  2027: { year: 2027, pension: 0.05, pensionMin: 410000, pensionMax: 6590000, health: 0.03595, ltcOfHealth: 0.9994 / 7.19, employ: 0.009, minWage: 10700 },
+  2027: { year: 2027, pension: 0.05, pensionMin: 410000, pensionMax: 6590000, health: 0.03595, ltcOfHealth: 0.9994 / 7.19, employ: 0.01, minWage: 10700 },
 };
 // 오늘 날짜에 맞는 기준 연도 (2027년 1월 1일부터 자동으로 2027)
 const currentYear = (d = new Date()) => (d.getFullYear() >= 2027 ? 2027 : 2026);
